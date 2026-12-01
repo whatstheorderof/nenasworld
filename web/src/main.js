@@ -4,6 +4,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { crtPass, pixelPass } from './looks.js';
+import { initPhone } from './phone.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { PLACES, NEEDS, ISLETS, WORLD, SKY_ISLANDS, TRIP_ISLES, LONE_ISLES, BALLOON, FORAGE, CAMPERS, TOWN_ISLANDS, NEIGHBOURS, isletPos, isleSpot, islePos, townPos, site, RIVER, RUIN_ISLE, BLOOM_ISLE } from '../../shared/world.js';
 import { kitModel as kitM, whenKit as whenK, flutter, snowCover } from './kit.js';
@@ -35,7 +37,9 @@ const $ = id => document.getElementById(id);
 
 // ---- settings (kept in this browser) -----------------------------------------------------
 const DEFAULTS = { sound: true, volume: 0.6, dots: localStorage.getItem('nena-dots') !== 'off', quality: matchMedia('(max-width: 700px)').matches ? 'low' : 'high', labels: true, bubbles: true, flashes: true, clock24: true, follow: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, res: 'auto', draw: 1 };
+const LOOKS = [['none', 'Clear'], ['dots', 'Printed dots'], ['crt', 'Old TV'], ['pixel', 'Pixels']];
 const settings = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('nena-settings') || '{}') }; } catch { return { ...DEFAULTS }; } })();
+settings.look ??= settings.dots ? 'dots' : 'none';   // the old dots on/off switch became a choice of looks
 const saveSettings = () => { try { localStorage.setItem('nena-settings', JSON.stringify(settings)); } catch {} };
 
 // ---- scene ---------------------------------------------------------------
@@ -164,11 +168,14 @@ const dots = new ShaderPass({
     }`,
 });
 dots.uniforms.cell.value = 5 * renderer.getPixelRatio();
-dots.enabled = settings.dots;
 composer.addPass(dots);
 composer.addPass(new OutputPass());
+const crt = crtPass(), pixel = pixelPass(); composer.addPass(crt); composer.addPass(pixel);
+// picture style: 'dots' (printed), 'crt' (old television), 'pixel' (chunky retro) or 'none'
+function setLook(v) { settings.look = v; dots.enabled = v === 'dots'; crt.enabled = v === 'crt'; pixel.enabled = v === 'pixel'; sizeLooks(); }
+function sizeLooks() { const pr = renderer.getPixelRatio(), w = innerWidth * pr, h = innerHeight * pr; crt.uniforms.res.value = [w, h]; crt.uniforms.pr.value = pr; pixel.uniforms.res.value = [w, h]; pixel.uniforms.size.value = Math.round(5 * pr); }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+addEventListener('resize', () => { resize(); sizeLooks(); }); resize();
 
 // ---- sky by the hour -------------------------------------------------------
 const SKY = HORIZON;   // the horizon colour, which the fog matches
@@ -547,7 +554,7 @@ async function show(name) {
         ${row('sound', 'Sounds', 'Rain, wind, the sea, birds, thunder and little chimes')}
         <label class="set"><span><b>Volume</b></span><input type="range" min="0" max="1" step="0.05" value="${settings.volume}" data-set="volume" ${settings.sound ? '' : 'disabled'} /></label>
         <h3>Look</h3>
-        ${row('dots', 'Dot filter', 'The printed dot-screen look over everything')}
+        <label class="set"><span><b>Picture style</b><small>A filter over everything. Also in the Camera app</small></span><select data-set="look">${LOOKS.map(([v, l]) => `<option value="${v}"${settings.look === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="set"><span><b>Graphics</b><small>Lower is smoother on phones and older computers</small></span><select data-set="quality"><option value="high"${settings.quality === 'high' ? ' selected' : ''}>High</option><option value="low"${settings.quality === 'low' ? ' selected' : ''}>Low</option></select></label>
         <label class="set"><span><b>Resolution</b><small>Auto lowers it if things get slow, so it stays smooth</small></span><select data-set="res">${[['auto', 'Auto'], ['1', '100%'], ['0.75', '75%'], ['0.5', '50%']].map(([v, l]) => `<option value="${v}"${String(settings.res) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         ${row('flashes', 'Lightning flashes', 'Turn off if flashing light bothers you')}
@@ -570,7 +577,7 @@ async function show(name) {
       });
       $('set-name').onchange = () => { const v = $('set-name').value.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 16); if (!v) return; localStorage.setItem('nena-name', v); $('set-name').value = v; if (socket) { socket.close(); } };
       $('set-guide').onclick = () => { close(); showGuide(); };
-      $('set-reset').onclick = () => { Object.assign(settings, DEFAULTS); saveSettings(); for (const k of Object.keys(DEFAULTS)) applySettings(k); show('settings'); };
+      $('set-reset').onclick = () => { Object.assign(settings, DEFAULTS, { look: DEFAULTS.dots ? 'dots' : 'none' }); saveSettings(); for (const k of Object.keys(DEFAULTS)) applySettings(k); applySettings('look'); show('settings'); };
     } else if (name === 'board') {
       if (local) { body.innerHTML = `<h2>The noticeboard</h2>${standIn}`; return; }
       const notes = await api('/api/board');
@@ -685,7 +692,7 @@ $('cam').onclick = () => {
   freeCam = !freeCam; if (freeCam && view !== 'follow') { view = 'follow'; for (const b of document.querySelectorAll('#views [data-view]')) b.setAttribute('aria-checked', String(b.dataset.view === 'follow')); $('views-btn').classList.remove('on'); }
   controls.enablePan = freeCam; controls.maxDistance = freeCam ? 300 : 165; controls.maxPolarAngle = freeCam ? Math.PI * 0.94 : 1.45;
   $('cam').classList.toggle('on', freeCam); $('cam').title = freeCam ? 'Follow Nena again' : 'Roam the island yourself';
-  $('camhelp').hidden = !freeCam; if (freeCam) $('offline').hidden = true;
+  $('camhelp').hidden = !freeCam; if (freeCam) $('offline').hidden = true; $('back-nena').hidden = !freeCam; $('back-nena').textContent = freeCam ? 'Follow Nena again' : 'Back to Nena';
   if (matchMedia('(pointer: coarse)').matches) $('camhelp').textContent = 'Drag to look · pinch to zoom · two fingers to move';
   if (!freeCam) { const p = nena.root.position; const off = camera.position.clone().sub(controls.target).setLength(22); controls.target.set(p.x, 1, p.z); camera.position.copy(controls.target).add(off); if (camera.position.y < 6) camera.position.y = 6; }
 };
@@ -693,15 +700,15 @@ $('cam').onclick = () => {
 // ---- applying settings ----------------------------------------------------------------------
 function applySettings(k) {
   if (!k || k === 'calm') document.body.classList.toggle('calm', !!settings.calm);
-  if (k === 'dots') dots.enabled = settings.dots;
+  if (!k || k === 'look') setLook(settings.look);
   if (k === 'sound') sound.setEnabled(settings.sound);
   if (k === 'volume') sound.setVolume(settings.volume);
   if (k === 'labels') display.labels = settings.labels;
   if (k === 'bubbles') display.bubbles = settings.bubbles;
-  if (k === 'quality' || k === 'res') { if (k === 'res') res.auto = 1; renderer.setPixelRatio(pixelRatio()); dots.uniforms.cell.value = 5 * renderer.getPixelRatio(); resize(); }
+  if (k === 'quality' || k === 'res') { if (k === 'res') res.auto = 1; renderer.setPixelRatio(pixelRatio()); dots.uniforms.cell.value = 5 * renderer.getPixelRatio(); resize(); sizeLooks(); }
   if (k === 'clock24' && now) apply(now);
 }
-for (const k of ['labels', 'bubbles', 'volume', 'calm']) applySettings(k);
+for (const k of ['labels', 'bubbles', 'volume', 'calm', 'look']) applySettings(k);
 sound.setVolume(settings.volume);
 if (settings.sound) sound.setEnabled(true);
 const unlock = () => { sound.unlock(); }; addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
@@ -883,8 +890,8 @@ function talkers(pos) {
   const thought = qs.get('think') || now?.thought, says = qs.get('say') || now?.say;   // ?say= / ?think= preview a bubble
   if (thought && thought !== lastThought) { lastThought = thought; thoughtUntil = qs.has('think') ? Infinity : t + 9000; }
   const nenaAt = new THREE.Vector3(pos.x, pos.y + 2.5, pos.z);
-  if (says) list.push({ key: 'nena', name: 'Nena', text: says, kind: 'say', pos: nenaAt, color: '#f2792e', main: true });
-  else if (t < thoughtUntil && lastThought) list.push({ key: 'nena', name: 'Nena', text: lastThought, kind: 'think', pos: nenaAt, color: '#f2792e', main: true });
+  if (says) list.push({ key: 'nena', name: 'Nena', text: says, kind: 'say', pos: nenaAt, color: '#c74f12', main: true });
+  else if (t < thoughtUntil && lastThought) list.push({ key: 'nena', name: 'Nena', text: lastThought, kind: 'think', pos: nenaAt, color: '#c74f12', main: true });
   list.push(...dyn.talkers());
   // the neighbours say something when she is close, and think to themselves now and then
   for (const n of now?.npcs || []) {
@@ -905,13 +912,13 @@ function talkers(pos) {
     let v = chatter.get('visit'); if (!v || v.who !== info?.name) { v = { who: info?.name, lines: visitScript(info, (lifeData?.metCampers || []).includes(info?.name)), i: 0, next: t + 600 }; chatter.set('visit', v); }
     if (t > v.next && v.i < v.lines.length) { v.cur = v.lines[v.i++]; v.until = t + 4200; v.next = t + 4600; }
     if (v.cur && v.until > t) { const [who, text] = v.cur;
-      if (who === 'nena') { for (let i = list.length - 1; i >= 0; i--) if (list[i].key === 'nena') list.splice(i, 1); list.push({ key: 'nena', name: 'Nena', text, kind: 'say', pos: nenaAt, color: '#f2792e', main: true }); }
-      else list.push({ key: 'camper', name: info?.name || 'camper', text, kind: 'say', pos: camp.clone().setY(camp.y + 2.2), color: '#2f9a7f' }); }
+      if (who === 'nena') { for (let i = list.length - 1; i >= 0; i--) if (list[i].key === 'nena') list.splice(i, 1); list.push({ key: 'nena', name: 'Nena', text, kind: 'say', pos: nenaAt, color: '#c74f12', main: true }); }
+      else list.push({ key: 'camper', name: info?.name || 'camper', text, kind: 'say', pos: camp.clone().setY(camp.y + 2.2), color: '#25806a' }); }
     return list; }
   else chatter.delete('visit');
   if (camp) { const info = CAMPERS.find(x => x.name === who); let c = chatter.get('camper'); if (!c) { c = { next: t + 8000 }; chatter.set('camper', c); }
     if (t > c.next && info) { const near = Math.hypot(camp.x - pos.x, camp.z - pos.z) < 7; Object.assign(c, near ? { text: info.says, kind: 'say', until: t + 8000 } : { text: pickOf(['nice island.', 'my tent is very straight today.', `i miss ${TOWN_ISLANDS.find(x => x.id === info.home)?.name || 'home'} a little.`]), kind: 'think', until: t + 5500 }); c.next = t + 25000 + Math.random() * 30000; }
-    if (c.until > t) list.push({ key: 'camper', name: info?.name || 'camper', text: c.text, kind: c.kind, pos: camp.clone().setY(camp.y + 2.2), color: '#2f9a7f' }); }
+    if (c.until > t) list.push({ key: 'camper', name: info?.name || 'camper', text: c.text, kind: c.kind, pos: camp.clone().setY(camp.y + 2.2), color: '#25806a' }); }
   return list;
 }
 const scr = new THREE.Vector3();
@@ -1011,6 +1018,7 @@ function frame() {
   town.setObservatory(nightness, doing && act.action === 'observe', elapsed);
   town.setLights(nightness, elapsed);
   far.update(elapsed, nightness, sky);
+  crt.uniforms.time.value = elapsed;
   dots.uniforms.amount.value = 1 - nightness * 0.5;   // lighter touch at night so the glow reads
   dyn.update(dt, elapsed, qs.get('npcs') ? now?.npcs?.map(n => ({ ...n, out: true })) : now?.npcs, nightness);   // ?npcs=1 shows everyone (previews)
   { const p = nena.root.position, edge = Math.hypot(controls.target.x, controls.target.z) / WORLD.radius;
@@ -1089,4 +1097,14 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !e.tar
   addEventListener('touchend', e => { if (!e.touches.length) setTimeout(unzoom, 60); }, { passive: true });
   window.visualViewport?.addEventListener('resize', () => setTimeout(unzoom, 300)); }
 
-$('back-nena').onclick = () => setView('follow');
+$('back-nena').onclick = () => (freeCam ? $('cam').click() : setView('follow'));
+
+// ---- the phone: every app and option lives here (the old toolbar and tab row stay in the page, hidden, and do the work) ----
+const phone = initPhone({
+  show: p => show(p), openChart: () => $('map-btn').click(), guide: () => { close(); showGuide(); }, shareView,
+  toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam, setView, getView: () => view,
+  LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); },
+  stampCount: () => (lifeData?.stamps || []).length,
+  status: () => ({ time: now ? clockText(now.hour) : '--:--', day: now ? `Day ${now.day}` : '', weather: WEATHER_ICONS[qs.get('weather') || now?.weather] || '' }),
+});
+new MutationObserver(() => phone.badge(!$('chat-dot').hidden)).observe($('chat-dot'), { attributes: true, attributeFilter: ['hidden'] });

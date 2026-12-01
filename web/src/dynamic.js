@@ -202,7 +202,7 @@ export function buildDynamic(scene) {
       m.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (flying || waving ? Math.sin(t * 14) * 0.7 : -0.9); });
       const lab = m.getObjectByName('label'); lab.position.y = b.position.y + 1.0; lab.visible = display.labels;
       const talking = v.say && Date.now() - v.sayAt < 9000;   // drawn by the bubble layer in main.js
-      if (talking) talkList.push({ key: `v${v.id}`, name: v.name, text: v.say, kind: 'say', pos: m.position.clone().setY(b.position.y + 1.3), color: '#9aa7b8' });
+      if (talking) talkList.push({ key: `v${v.id}`, name: v.name, text: v.say, kind: 'say', pos: m.position.clone().setY(b.position.y + 1.3), color: '#5d6780' });
     }
   }
   const npcAt = name => npcs.get(name)?.position || null, camperAt = () => camperMesh?.position || null;

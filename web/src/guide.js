@@ -3,10 +3,8 @@
 const STEPS = [
   { sel: '#status', title: 'This is Nena',
     text: 'A small penguin with her own floating island. Nobody plays her: she decides what to do, keeps a diary and remembers who visits. This card shows what she is up to and how she feels.' },
-  { sel: '#map-btn', title: 'The sea chart',
-    text: 'Open the chart to see her island and the others she sails or flies to. Tap a square to learn about it. The camera button next to it lets you roam about yourself.' },
-  { sel: '#nav [data-panel=leave]', title: 'Leave her something',
-    text: 'Leave a note or a little gift and she will find it. You can also chat, read her diary and look through what she has made.' },
+  { sel: '#phone-btn', title: 'Your phone',
+    text: 'Everything lives in here: her diary, chat, stamps, the sea chart, the camera with its filters, and Leave a note, so she finds something from you. You can even change the case.' },
 ];
 
 let open = null;
