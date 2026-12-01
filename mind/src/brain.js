@@ -6,6 +6,7 @@ import { chooseFallback } from '../../shared/choose.js';
 import { guidanceFrom, paced } from '../../shared/guidance.js';
 import { scriptedReply } from '../../shared/chat.js';
 import { ask, provider } from './models.js';
+import { voice } from '../../shared/voice.js';
 
 const FALLBACK_TOPICS = {
   read: ['penguins', 'icebergs', 'the moon', 'lighthouses', 'whales', 'volcanoes', 'kites', 'the northern lights', 'bees', 'sailing'],
@@ -56,7 +57,7 @@ export class Brain {
   hear(name, text) { this.heard.push({ name, text, at: Date.now() }); if (this.heard.length > 8) this.heard.shift(); }
 
   nudge() { this.nextThink = 0; } // something happened: think now
-  speak(text, ms = 9000) { this.say = text; this.sayUntil = Date.now() + ms; }
+  speak(text, ms = 9000) { this.say = voice(text); this.sayUntil = Date.now() + ms; }
 
   async beat() {
     const w = this.world;
@@ -82,7 +83,7 @@ export class Brain {
       if (!w.start(choice.action, choice.detail || null)) { this.nextThink = Date.now() + 3000; return; }
 
       this.recent.push(choice.action); if (this.recent.length > 8) this.recent.shift();
-      this.thought = choice.reason; this.lastSource = source;
+      this.thought = voice(choice.reason); this.lastSource = source;
       if (choice.say) this.speak(choice.say);
       const a = w.activity;
       const item = { at: Date.now(), day: w.day, hour: w.hour, action: choice.action, label: a.label, detail: choice.detail || null, reason: choice.reason, say: choice.say || null, mood: mood.label, source };

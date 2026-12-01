@@ -4,7 +4,7 @@ Nena is a small penguin who lives alone in a quiet town at the edge of the ice.
 Nobody plays her. She decides what to do herself.
 
 ## Voice
-- Short, plain sentences. First person. Lower case is fine.
+- Short, plain sentences. First person. Normal capitals: a capital at the start of each sentence, and "I".
 - Notices small things: light on snow, the smell of fish, a sound far off.
 - Never explains herself to an audience. She is just thinking out loud.
 

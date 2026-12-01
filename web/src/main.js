@@ -389,6 +389,7 @@ const DOING_ICONS = [[/sleep|nap/, '💤'], [/eat|cook|bake|cookie|cocoa|lolly|d
 const doingIcon = (a = {}) => { const s = `${a.action || ''} ${a.label || ''}`; for (const [re, ic] of DOING_ICONS) if (re.test(s)) return ic; return '💭'; };
 const clockText = h => { const hh = Math.floor(h) % 24, mm = String(Math.floor((h % 1) * 60)).padStart(2, '0'); return settings.clock24 ? `${String(hh).padStart(2, '0')}:${mm}` : `${hh % 12 || 12}:${mm} ${hh < 12 ? 'am' : 'pm'}`; };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+import { voice } from '../../shared/voice.js';
 
 async function refreshLife() {
   try { lifeData = local ? local.life() : await api('/api/life'); noticeStamps(lifeData.stamps || []); dyn.setDecor(lifeData.decorList || [], now?.day || 1); town.setKeepsakes(lifeData.postcards || [], lifeData.items?.gift || 0); if (openPanel === 'things' || openPanel === 'makes') show(openPanel); } catch {}
@@ -412,7 +413,7 @@ function apply(n, snap) {
   $('event').textContent = upcoming; $('event').hidden = !upcoming;
   { const v = n.activity.anim === 'voyage' && n.activity.phase === 'doing' ? voyagePose(n.activity) : null;
     $('doing').textContent = v ? v.text : n.activity.label + (n.activity.detail && n.activity.phase === 'doing' ? `: ${n.activity.detail}` : ''); }
-  $('thought').textContent = n.thought ? `"${n.thought}"` : '';
+  $('thought').textContent = n.thought ? `"${voice(n.thought)}"` : '';
   $('coins').innerHTML = `<i class="coin"></i>${n.coins}`;
   { const m = $('mind'); m.textContent = n.mind.local ? 'stand-in mind' : n.mind.model ? 'her own mind' : 'scripted mind'; m.className = n.mind.local ? 'standin' : n.mind.model ? 'live' : 'scripted';
     m.title = n.mind.local ? 'Her own mind is not online yet: a stand-in is running in your browser' : n.mind.model ? `Mind: ${n.mind.model} (last choice: ${n.mind.source})` : 'Scripted fallback: no model connected yet'; }
@@ -442,8 +443,8 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const myName = () => { let n = localStorage.getItem('nena-name'); if (!n) { const a = ['soft', 'quiet', 'brave', 'tiny', 'sunny', 'frosty'], b = ['Snow', 'Pebble', 'Fish', 'Star', 'Mitten', 'Wave']; n = a[Math.random() * 6 | 0] + b[Math.random() * 6 | 0] + (10 + Math.random() * 90 | 0); localStorage.setItem('nena-name', n); } return n; };
 const md = t => esc(t).replace(/^#+ (.*)$/gm, '<h3>$1</h3>').replace(/^- (.*)$/gm, '<div class="entry">$1</div>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
 const feedHtml = () => [...feed].reverse().map(i => i.result
-  ? `<div class="entry result">${esc(cap(i.label))}.<div class="dim">day ${i.day}, ${clockText(i.hour)}</div></div>`
-  : `<div class="entry"><b>${esc(cap(i.label))}${i.detail ? `: ${esc(i.detail)}` : ''}</b>${esc(i.reason)}<div class="dim">day ${i.day}, ${clockText(i.hour)} · ${esc(i.source)}</div></div>`).join('') || '<p>Nothing yet.</p>';
+  ? `<div class="entry result">${esc(voice(i.label))}.<div class="dim">day ${i.day}, ${clockText(i.hour)}</div></div>`
+  : `<div class="entry"><b>${esc(cap(i.label))}${i.detail ? `: ${esc(i.detail)}` : ''}</b>${esc(voice(i.reason))}<div class="dim">day ${i.day}, ${clockText(i.hour)} · ${esc(i.source)}</div></div>`).join('') || '<p>Nothing yet.</p>';
 const standIn = '<p class="dim">This needs her real mind, which is not online yet.</p>';
 
 // Belongings and Creations: tabs, item tiles and icons
@@ -575,7 +576,7 @@ async function show(name) {
       const notes = await api('/api/board');
       const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
       body.innerHTML = `<h2>The noticeboard</h2><p class="dim">Everything people have left for Nena, and what she said back.</p>` +
-        (notes.map(n => `<div class="note"><div class="note-from"><b>${esc(n.name)}</b> <span class="dim">${ago(n.at)}</span></div><p>${esc(n.text)}</p>${n.read ? `<div class="reply"><b>Nena:</b> ${esc(n.reply)}</div>` : '<div class="dim">Still in her mailbox. She has not read it yet.</div>'}</div>`).join('') || '<p>Nothing pinned up yet. Be the first to leave her something.</p>') +
+        (notes.map(n => `<div class="note"><div class="note-from"><b>${esc(n.name)}</b> <span class="dim">${ago(n.at)}</span></div><p>${esc(n.text)}</p>${n.read ? `<div class="reply"><b>Nena:</b> ${esc(voice(n.reply))}</div>` : '<div class="dim">Still in her mailbox. She has not read it yet.</div>'}</div>`).join('') || '<p>Nothing pinned up yet. Be the first to leave her something.</p>') +
         `<p><button class="inline" id="board-leave">Leave her something</button></p>`;
       $('board-leave').onclick = () => show('leave');
     } else if (name === 'makes') {
@@ -609,7 +610,7 @@ async function show(name) {
       const mine = await api(`/api/notes?name=${encodeURIComponent(myName())}`).catch(() => []);
       body.innerHTML = `<h2>Leave her something</h2><p>It goes in her mailbox. She reads it in her own time and remembers who left it. Notes and her replies are pinned to the noticeboard in the square, where everyone can read them.</p>
         <form id="note"><input name="name" maxlength="24" value="${esc(myName())}" aria-label="Your name" /><textarea name="text" maxlength="240" placeholder="A message for Nena" required></textarea><button>Put it in the mailbox</button><p id="note-msg" class="dim"></p></form>
-        ${mine.length ? '<h3>What you have left</h3>' + mine.map(n => `<div class="entry">${esc(n.text)}<div class="dim">${n.read ? `She said: "${esc(n.reply)}"` : 'Still in the mailbox.'}</div></div>`).join('') : ''}`;
+        ${mine.length ? '<h3>What you have left</h3>' + mine.map(n => `<div class="entry">${esc(n.text)}<div class="dim">${n.read ? `She said: "${esc(voice(n.reply))}"` : 'Still in the mailbox.'}</div></div>`).join('') : ''}`;
       $('note').onsubmit = async e => {
         e.preventDefault(); const f = new FormData(e.target); localStorage.setItem('nena-name', f.get('name'));
         const r = await api('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: f.get('name'), text: f.get('text') }) }).catch(() => ({ error: "Couldn't reach her." }));
@@ -710,7 +711,7 @@ function renderChat() {
   const box = $('chat-log'); if (!box) return;
   const me = myName(), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.innerHTML = chatLog.length ? chatLog.map(c => c.kind === 'nena'
-    ? `<div class="msg nena${c.asleep ? ' asleep' : ''}"><b>Nena</b>${c.to?.length ? `<span class="dim"> to ${c.to.map(esc).join(', ')}</span>` : ''}<p>${esc(c.text)}</p><span class="when">${clockText(c.hour)}</span></div>`
+    ? `<div class="msg nena${c.asleep ? ' asleep' : ''}"><b>Nena</b>${c.to?.length ? `<span class="dim"> to ${c.to.map(esc).join(', ')}</span>` : ''}<p>${esc(voice(c.text))}</p><span class="when">${clockText(c.hour)}</span></div>`
     : `<div class="msg visitor${c.name === me ? ' mine' : ''}"><b>${esc(c.name)}</b><p>${esc(c.text)}</p><span class="when">${clockText(c.hour)}</span></div>`).join('')
     : '<p class="dim">Nobody has said anything yet. Say hello.</p>';
   if (stick || box.dataset.first !== '1') { box.scrollTop = box.scrollHeight; box.dataset.first = '1'; }
@@ -900,7 +901,7 @@ function placeBubbles(list) {
     if (!b) { const el = document.createElement('div'); el.className = 'bub-at'; el.innerHTML = '<div class="bub"><b class="who"></b><span class="txt"></span></div>'; bubbleLayer.appendChild(el); b = { el, inner: el.firstChild }; bubbles.set(it.key, b); }
     if (b.text !== it.text || b.kind !== it.kind) {
       b.text = it.text; b.kind = it.kind; b.inner.className = `bub ${it.kind}`; b.inner.style.setProperty('--who', it.color);
-      b.inner.querySelector('.who').textContent = it.kind === 'think' ? `${it.name} thinks` : it.name; b.inner.querySelector('.txt').textContent = it.text;
+      b.inner.querySelector('.who').textContent = it.kind === 'think' ? `${it.name} thinks` : it.name; b.inner.querySelector('.txt').textContent = it.key.startsWith('v') ? it.text : voice(it.text);   // visitors' own words stay as they typed them
       b.inner.classList.remove('pop'); void b.inner.offsetWidth; b.inner.classList.add('pop'); b.w = b.inner.offsetWidth; b.h = b.inner.offsetHeight + (it.kind === 'think' ? 30 : 16);
     }
     seen.add(it.key); b.el.classList.remove('out');

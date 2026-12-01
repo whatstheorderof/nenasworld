@@ -7,6 +7,7 @@ import { chooseFallback } from '../../shared/choose.js';
 import { scriptedReply } from '../../shared/chat.js';
 import { WorldLog } from '../../shared/worldlog.js';
 import { guidanceFrom, paced } from '../../shared/guidance.js';
+import { voice } from '../../shared/voice.js';
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -27,7 +28,7 @@ export function startLocalMind(onFeed, onChat = () => {}) {
     while (world.finished.length) {
       const a = world.finished.shift(), r = life.finish(a.action, a, world);
       if (!r) continue;
-      life.save(); if (r.lift) world.bump(r.lift); if (r.say) { say = r.say; sayUntil = Date.now() + 9000; }
+      life.save(); if (r.lift) world.bump(r.lift); if (r.say) { say = voice(r.say); sayUntil = Date.now() + 9000; }
       push({ at: Date.now(), day: world.day, hour: world.hour, action: a.action, label: r.text, reason: '', source: 'world', result: true, lift: r.lift || 0 });
     }
     if (world.activity || Date.now() < nextThink) return;
@@ -35,7 +36,7 @@ export function startLocalMind(onFeed, onChat = () => {}) {
     const c = chooseFallback(world.options(0), world.needs, recent, [], guide);
     if (!world.start(c.action, c.detail)) { nextThink = Date.now() + 3000; return; }
     recent.push(c.action); if (recent.length > 8) recent.shift();
-    thought = c.reason; if (c.say) { say = c.say; sayUntil = Date.now() + 9000; }
+    thought = voice(c.reason); if (c.say) { say = voice(c.say); sayUntil = Date.now() + 9000; }
     push({ at: Date.now(), day: world.day, hour: world.hour, action: c.action, label: world.activity.label, detail: c.detail || null, reason: c.reason, source: 'stand-in' });
     nextThink = Date.now() + paced(world.mood().heartbeat, guide) * 1000;
   }, 1000);
