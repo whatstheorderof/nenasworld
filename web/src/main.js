@@ -817,12 +817,35 @@ canvas.addEventListener('dblclick', e => {
 // ---- the sky balloon: waits by the lookout, carries her to the big islands -------------------
 const balloon = new THREE.Group(), balloonPad = new THREE.Group(); scene.add(balloon, balloonPad);
 balloonPad.position.set(BALLOON.x, 0, BALLOON.z); balloon.position.set(BALLOON.x, 0.45, BALLOON.z); balloon.scale.setScalar(1.9); balloonPad.scale.setScalar(1.7);   // big enough for her to stand in the basket
-whenK(() => { const b = kitM('SkyBalloon', { glow_flame: new THREE.MeshBasicMaterial({ color: 0xffb04a }) }); if (b) balloon.add(b); const p = kitM('Sky_Pad'); if (p) balloonPad.add(p); });
+const balloonGlow = { value: 0 }; let balloonFlame = null, balloonHeat = 0;
+whenK(() => {
+  const b = kitM('SkyBalloon', { glow_flame: new THREE.MeshBasicMaterial({ color: 0xffb04a, transparent: true, opacity: 0.9, depthWrite: false }) });
+  if (b) { let ropeMat = null;
+    b.traverse(o => { if (!o.isMesh) return; const n = o.material.name;
+      if (n === 'ex_rope') { ropeMat = o.material; o.visible = false; }
+      else if (n === 'ex_brass') o.position.y = -0.7;   // the burner hangs lower, so the flame shows in the gap below the envelope's mouth   // the modelled ropes stop short of the basket: new ones are strung below
+      else if (/^ex_(flag_pink|balloon_b|balloon_c)$/.test(n)) {   // the envelope glows from inside when the burner's on: brightest low down, fading to the crown
+        const m = o.material.clone(); m.customProgramCacheKey = () => 'balloon-glow';
+        m.onBeforeCompile = sh => { sh.uniforms.uGlow = balloonGlow;
+          sh.vertexShader = 'varying float vBy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBy = position.y;');
+          sh.fragmentShader = 'uniform float uGlow; varying float vBy;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlow * diffuseColor.rgb * vec3(1.0, 0.72, 0.45) * (0.25 + 0.75 * (1.0 - smoothstep(2.2, 7.6, vBy)));'); };
+        o.material = m; }
+      else if (o.material.color?.getHex() === 0xffb04a) { balloonFlame = o; o.visible = false;
+        const core = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0.95, depthWrite: false })); core.scale.set(0.55, 0.8, 0.55); core.position.y = 2.1 * 0.2; core.renderOrder = 2; o.add(core); } });
+    // four ropes from the basket's corners up to the skirt, and a little frame holding the burner
+    const rod = (a, c, r) => { const d = new THREE.Vector3().subVectors(c, a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 5), ropeMat || new THREE.MeshLambertMaterial({ color: 0x6b5236 }));
+      m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); b.add(m); };
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const low = new THREE.Vector3(sx * 0.56, 0.84, sz * 0.56), high = new THREE.Vector3(sx * 0.62, 2.24, sz * 0.62);
+      rod(low, high, 0.022); rod(new THREE.Vector3(sx * 0.13, 1.3, sz * 0.13), high.clone().lerp(low, 0.08), 0.014); }
+    balloon.add(b); }
+  const p = kitM('Sky_Pad'); if (p) balloonPad.add(p); });
 // where she and the balloon are during a trip: flying out (first 10%), walking from spot to spot, flying home (last 10%)
 const V3 = THREE.Vector3;
 function voyagePose(act) {
   const isl = TRIP_ISLES.find(i => i.id === act.isle); if (!isl) return null;
-  const p = act.progress || 0, home = new V3(BALLOON.x, 0.45, BALLOON.z), padP = isleSpot(isl, 'pad'), land = new V3(padP.x, padP.y, padP.z);
+  const p = act.smoothP ?? act.progress ?? 0, home = new V3(BALLOON.x, 0.45, BALLOON.z), padP = isleSpot(isl, 'pad'), land = new V3(padP.x, padP.y, padP.z);
   if (p < 0.1 || p > 0.9) {
     const u = p < 0.1 ? p / 0.1 : 1 - (p - 0.9) / 0.1, e = u * u * (3 - 2 * u), b = home.clone().lerp(land, e); b.y += Math.sin(e * Math.PI) * 45;
     const dir = p < 0.1 ? land.clone().sub(home) : home.clone().sub(land);
@@ -918,14 +941,21 @@ function placeBubbles(list) {
 // ---- frame loop ----------------------------------------------------------------
 const clock = new THREE.Clock(), bubble = $('bubble'), head = new THREE.Vector3();
 let swimT = 0, heading = 0, elapsed = 0, lastSay = null, talkUntil = 0;
-let chopT = null, chopping = null;   // the woodlot tree she is chopping, and how far she got
+let chopT = null, chopping = null, voyS = null, voyRun = null;   // the woodlot tree she is chopping, and how far she got
 function frame() {
   const dt = Math.min(0.1, clock.getDelta()); elapsed += dt;
   const act = now?.activity || { phase: 'idle', action: 'idle', anim: 'stand' };
   if (qs.has('ride')) { act.phase = 'walking'; act.ride = true; }   // preview her on the robot
-  if (qs.has('voyage')) { const [id, pr] = qs.get('voyage').split(':'), isl = TRIP_ISLES.find(i => i.id === id) || SKY_ISLANDS[0]; Object.assign(act, { action: 'voyage', anim: 'voyage', phase: 'doing', isle: isl.id, route: Object.keys(isl.spots).filter(k => k !== 'pad').slice(0, 4), progress: window.__world?.vp ?? Number(pr || 0.5) }); }   // preview a trip: ?voyage=wood:0.5
+  if (qs.has('voyage')) { const [id, pr] = qs.get('voyage').split(':'), isl = TRIP_ISLES.find(i => i.id === id) || SKY_ISLANDS[0]; Object.assign(act, { action: 'voyage', anim: 'voyage', phase: 'doing', isle: isl.id, route: Object.keys(isl.spots).filter(k => k !== 'pad').slice(0, 4), progress: window.__world?.vp ?? Number(pr || 0.5), dur: ACTIONS.voyage.dur }); }   // preview a trip: ?voyage=wood:0.5
   if (qs.has('act')) { const [a, pr] = qs.get('act').split(':'); if (ACTIONS[a]) Object.assign(act, { action: a, anim: ACTIONS[a].anim, phase: 'doing', progress: Number(pr ?? 0.5), label: ACTIONS[a].label }); }   // preview: doing something
   curAct = act;
+  if (act.anim === 'voyage' && act.phase === 'doing' && !(qs.has('voyage') && !qs.has('voyrun'))) {   // her mind only reports progress every second or so: run it on between reports, and ease out the difference, so the balloon glides
+    const t = performance.now(), dur = act.dur || ACTIONS.voyage.dur;
+    if (qs.has('voyrun')) { voyRun ||= { p: act.progress, at: t }; act.progress = Math.min(1, voyRun.p + Math.floor((t - voyRun.at) / 1000) / dur); }   // preview: let the trip play
+    if (!voyS || voyS.src !== act.progress || voyS.isle !== act.isle) Object.assign(voyS ||= {}, { src: act.progress, isle: act.isle, at: t, shown: voyS?.shown ?? act.progress });
+    const want = Math.min(1, voyS.src + (t - voyS.at) / 1000 / dur);
+    voyS.shown = Math.abs(want - voyS.shown) > 0.05 ? want : Math.min(1, voyS.shown + dt / dur + (want - voyS.shown) * (1 - Math.exp(-dt * 1.5)));
+    act.smoothP = voyS.shown; } else voyS = null;
   if (qs.has('at')) { const [ax, az] = qs.get('at').split(',').map(Number); target.set(ax, 0, az); if (!qs.has('ride') && !qs.has('act')) { act.phase = 'idle'; act.anim = 'stand'; } }   // preview: stand her somewhere
   const pos = nena.root.position, k = 1 - Math.exp(-dt * 6), doing = act.phase === 'doing';
 
@@ -955,6 +985,10 @@ function frame() {
   if (doing && act.anim === 'chop' && chopT) { if (tool?.hit) town.woodlot.hit(chopT); chopping = { t: chopT, p: act.progress ?? 0 }; }
   else if (chopping) { if (chopping.p > 0.7 || qs.has('act')) town.woodlot.fell(chopping.t, Math.atan2(chopping.t.x - pos.x, chopping.t.z - pos.z), now?.day ?? 0); chopping = null; chopT = null; }
   town.woodlot.tick(dt, now?.day ?? 0, elapsed);
+  balloonHeat += ((voy?.flying ? 1 : 0) - balloonHeat) * (1 - Math.exp(-dt * 2.5));   // the burner roars while she's in the air
+  { const fl = 0.85 + Math.sin(elapsed * 23) * 0.08 + Math.sin(elapsed * 37.7) * 0.07;
+    balloonGlow.value = balloonHeat * (0.55 + 0.25 * fl) * (0.8 + nightness * 0.6);
+    if (balloonFlame) { balloonFlame.visible = balloonHeat > 0.03; balloonFlame.scale.set(1.3, balloonHeat * (2.3 + fl * 1.3), 1.3); balloonFlame.position.y = 1.35 - 2.01 * balloonFlame.scale.y; } }   // the flame grows up out of the burner
   if (voy) { balloon.position.copy(voy.balloon); } else balloon.position.set(BALLOON.x, 0.45 + Math.sin(elapsed * 0.8) * 0.05, BALLOON.z);   // waiting at the lookout, tugging gently at its rope
 
   const hour = qs.has('hour') ? Number(qs.get('hour')) : now ? now.hour : 12;
@@ -1027,7 +1061,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 frame();
-window.__world = { qs, wild, front, wx, guide: showGuide, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
+window.__world = { qs, wild, front, wx, balloon, guide: showGuide, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
 
 // Phone tab row scrolls sideways: fade the right edge until you reach the end, so it's clear there's more
 { const nav = document.getElementById('nav');
