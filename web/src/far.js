@@ -69,7 +69,10 @@ export function buildFarIslands(scene) {
       g.updateWorldMatrix(true, true); const box = new THREE.Box3().setFromObject(m), bottom = (box.min.y - g.position.y) / t.scale, R = (box.max.x - box.min.x) / 2 / t.scale, k = R / 60;
       const rg = new THREE.Group(); rg.scale.setScalar(k); g.add(rg);
       const rimY = -1.6 / k, botY = bottom / k, RR = R / k;   // the underside tapers from the rim (r = R) down to its lowest point (r = 0)
-      const under = r => botY + (rimY - botY) * Math.min(1, r / RR) ** 1.4;
+      // where the underside really is: look straight up from below at that spot (a ring town has a hole, and none are perfect cones)
+      const ray = new THREE.Raycaster(), solid = []; m.traverse(o => { if (o.isMesh && !/^tn_(water|fall|ice)|glow_/.test(o.material?.name || '')) solid.push(o); });
+      const under = (r, x, z) => { const w = g.localToWorld(new THREE.Vector3(x * k, -400, z * k)); ray.set(w, new THREE.Vector3(0, 1, 0));
+        const hit = ray.intersectObjects(solid, false)[0]; return hit ? g.worldToLocal(hit.point.clone()).y / k : null; };
       buildRoots(rg, { top: botY, bottomR: RR * 0.8, sideY: rimY, sideR: RR * 0.82, seed: 11 + t.a * 7, count: 18, segs: 8, radial: 4, thick: 8, innerR: t.id === 'hoop' ? 7.6 / k : 0, under, lenK: 0.6, thickR: RR * (t.id === 'hoop' ? 0.72 : 0.6), outK: 0.3 }); });   // thick roots start well under the town and hang down, not out past its rim   // Hoopstead: none in its hole
   }
 
