@@ -25,6 +25,7 @@ import { startLocalMind } from './localmind.js';
 import { drawPicture, playTune } from './art.js';
 import { drawStamp } from './stamps.js';
 import { buildFarIslands } from './far.js';
+import { buildBugs } from './bugs.js';
 import { makeFeelings } from './feelings.js';
 import { waterMaterial, tickWater } from './water.js';
 import { buildSky, HORIZON } from './sky.js';
@@ -65,6 +66,7 @@ const sun = new THREE.DirectionalLight(0xfff2d8, 2.0); sun.position.set(20, 30, 
 const town = buildTown(); scene.add(town.town);
 const dyn = buildDynamic(scene);
 const far = buildFarIslands(scene);
+const bugs = buildBugs(scene);
 const nena = buildNena(); nena.root.scale.setScalar(1.45 * (Number(qs.get('size')) || 1)); scene.add(nena.root);   // ?size= is for posing her in preview images
 nena.root.position.set(PLACES.home.x, 0, PLACES.home.z);
 const parked = buildRobot(); parked.scale.setScalar(1.45); parked.position.set(PLACES.home.x + 3.2, 0, PLACES.home.z - 1.2); parked.rotation.y = 0.6; scene.add(parked);   // her robot waits by the house
@@ -1018,6 +1020,7 @@ function frame() {
   town.setObservatory(nightness, doing && act.action === 'observe', elapsed);
   town.setLights(nightness, elapsed);
   far.update(elapsed, nightness, sky);
+  bugs.update(elapsed, nightness);
   crt.uniforms.time.value = elapsed;
   dots.uniforms.amount.value = 1 - nightness * 0.5;   // lighter touch at night so the glow reads
   dyn.update(dt, elapsed, qs.get('npcs') ? now?.npcs?.map(n => ({ ...n, out: true })) : now?.npcs, nightness);   // ?npcs=1 shows everyone (previews)
@@ -1069,7 +1072,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 frame();
-window.__world = { qs, wild, front, wx, balloon, guide: showGuide, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
+window.__world = { qs, wild, front, wx, balloon, bugs, guide: showGuide, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
 
 // Phone tab row scrolls sideways: fade the right edge until you reach the end, so it's clear there's more
 { const nav = document.getElementById('nav');
@@ -1100,11 +1103,17 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !e.tar
 $('back-nena').onclick = () => (freeCam ? $('cam').click() : setView('follow'));
 
 // ---- the phone: every app and option lives here (the old toolbar and tab row stay in the page, hidden, and do the work) ----
+const STICKER = { 'railroad worm': 'railroadworm', 'fire beetle': 'firebeetle', 'candle beetle': 'candlebeetle', cucubano: 'cucubano', 'glowing cockroach': 'glowroach', 'soldier beetle': 'soldierbeetle' };
+const BUG_EMOJI = { ladybird: '🐞', 'blue butterfly': '🦋', cricket: '🦗', 'stag beetle': '🪲', firefly: '✨', 'snow moth': '🦋', 'pond skater': '🦟', 'emerald dragonfly': '🪰' };
 const phone = initPhone({
   show: p => show(p), openChart: () => $('map-btn').click(), guide: () => { close(); showGuide(); }, shareView,
   toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam, setView, getView: () => view,
   LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); },
   stampCount: () => (lifeData?.stamps || []).length,
+  bugbook: () => lifeData?.bugbook || {},
+  bugs: () => Object.keys(SPECIES).filter(k => SPECIES[k].cat === 'bug').map(name => { const s = SPECIES[name], isl = TRIP_ISLES.find(i => i.id === s.isle);
+    return { name, glow: s.glow, fact: s.fact, img: STICKER[name] ? `${import.meta.env.BASE_URL}stickers/${STICKER[name]}.png` : null, emoji: BUG_EMOJI[name] || '🐛',
+      where: isl ? `Lives on ${isl.name}${s.home ? ', and visits her garden on summer nights' : ''}.` : s.s ? `In her garden in ${s.s.map(i => ['spring', 'summer', 'autumn', 'winter'][i]).join(' and ')}.` : 'Around her island all year.' }; }),
   status: () => ({ time: now ? clockText(now.hour) : '--:--', day: now ? `Day ${now.day}` : '', weather: WEATHER_ICONS[qs.get('weather') || now?.weather] || '' }),
 });
 new MutationObserver(() => phone.badge(!$('chat-dot').hidden)).observe($('chat-dot'), { attributes: true, attributeFilter: ['hidden'] });

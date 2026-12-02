@@ -1,7 +1,7 @@
 // Nena's belongings and what comes of the things she does: pockets, coins, the museum,
 // what she has built and where she put it, her house, her scarves, her friendships.
 // Pure logic with an injected store, so the same code runs on the server and in the browser.
-import { SPECIES, MATERIAL_VALUE, RECIPES, SHOP, SCARVES, HOUSE_LOOKS, HOUSE_LOAN, SEASON_FIND, SONGS, STAMPS, STAMP_PROGRESS, FLAGS, BLOOMS, HATS, CLOTHES_PRICE, SKY, SKY_RARE, GLASSES, crossBloom, catchOne, calendar } from './data.js';
+import { SPECIES, MATERIAL_VALUE, RECIPES, SHOP, SCARVES, HOUSE_LOOKS, HOUSE_LOAN, SEASON_FIND, SONGS, STAMPS, STAMP_PROGRESS, FLAGS, BLOOMS, HATS, CLOTHES_PRICE, SKY, SKY_RARE, GLASSES, crossBloom, catchOne, calendar, isleBugs } from './data.js';
 import { NEIGHBOURS, CAMPERS, ISLETS, SKY_ISLANDS, TRIP_ISLES, FORAGE, WORLD, K, LAYOUT_K, SQUARE, freeSpot, freeNear, blocked } from './world.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -28,6 +28,7 @@ export class Life {
   count(k) { return this.s.items[k] || 0; }
   add(k, n = 1) { this.s.items[k] = this.count(k) + n; if (this.s.items[k] <= 0) delete this.s.items[k]; }
   food() { return this.count('fruit') + this.count('veg') + FORAGE.reduce((n, k) => n + this.count(k), 0) + Object.keys(this.s.items).filter(k => SPECIES[k]?.cat === 'fish').length; }
+  sticker(name, day) { const b = (this.s.bugbook ||= {}); b[name] ||= { day, n: 0 }; b[name].n++; }   // her bug book: first day she caught each one, and how many
   has(species) { return this.s.museum[SPECIES[species].cat].includes(species); }
   newFinds() { return Object.keys(this.s.items).filter(k => SPECIES[k] && !this.has(k)); }
   museumCount() { return Object.values(this.s.museum).reduce((t, a) => t + a.length, 0); }
@@ -85,8 +86,8 @@ export class Life {
   outcome2(action, a, w) {
     const s = this.s, day = w.day, season = calendar(day).season;
     const caught = (cat, where) => {
-      const name = catchOne(cat, where, season, cat === 'fish' ? s.golden.rod : cat === 'bug' ? s.golden.net : false), first = !this.has(name) && !this.count(name);
-      this.add(name);
+      const name = catchOne(cat, where, season, cat === 'fish' ? s.golden.rod : cat === 'bug' ? s.golden.net : false, Math.random, !!w?.isNight), first = !this.has(name) && !this.count(name);
+      this.add(name); if (cat === 'bug') this.sticker(name, day);
       return { text: `caught ${an(name)}${SPECIES[name].rare ? ' (rare!)' : ''}`, say: first ? `${an(name)}! never seen one before.` : null, remember: SPECIES[name].rare ? `i caught ${an(name)}. they are very rare.` : null, lift: SPECIES[name].rare ? 0.5 : first ? 0.25 : 0.08 };
     };
     switch (action) {
@@ -198,6 +199,8 @@ export class Life {
           if (sp.food) { const n = rint(2, 3); this.add(sp.food, n); got.push(`${n} ${sp.food}`); }
           if (sp.find && Math.random() < 0.65) { this.add(sp.find); got.push(sp.find); }
           if (sp.draw) { (s.inspo ||= []).push(sp.draw); if (s.inspo.length > 12) s.inspo.shift(); } }
+        // the island's own bugs: a good chance on each trip, better if she hasn't got its sticker yet
+        for (const b of isleBugs(isl.id)) if (Math.random() < (s.bugbook?.[b] ? 0.35 : 0.6) * (SPECIES[b].rare ? 0.6 : 1)) { this.add(b); got.push(an(b)); if (!s.bugbook?.[b]) did.push(`found ${an(b)} for the first time`); this.sticker(b, day); }
         const first = seen[isl.id] === 1;
         return { text: `flew the balloon to ${isl.name}${first ? ' for the first time' : ''}: ${did.join(', ')}. came home with ${got.join(', ') || 'only sandy feet'}`,
           remember: first ? `i flew to ${isl.name}. ${pick(did)}. i want to draw it.` : `back on ${isl.name}: ${pick(did)}`, say: first ? 'it is so much bigger up close.' : null, lift: 0.45 }; }
@@ -243,7 +246,7 @@ export class Life {
 
   summary() {
     const s = this.s;
-    return { coins: s.coins, items: s.items, museum: s.museum, total: Object.keys(SPECIES).length, decor: s.decor.length, house: s.house, loan: HOUSE_LOAN[s.house.level] || null, friends: s.friends, turnips: s.turnips, turnipPrice: s.turnipPrice, photos: s.photos, shaken: s.shaken, songs: s.songs, stamps: s.stamps, cosy: s.cosy, tune: s.tune, hot: s.hot, golden: s.golden, rides: s.rides, blooms: s.blooms, camper: s.camper, metCampers: s.metCampers, islets: s.islets, farVisited: s.farVisited || {}, inspo: s.inspo || [], sky: s.sky || [], hats: s.look.hats || [0], glasses: s.look.glasses_owned || [0], stampDays: s.stampDays || {}, drawings: s.drawings || [], photoLog: s.photoLog || [], dishes: s.dishes || [], flag: s.look.flag || 0, postcards: s.postcards || [], stampProg: Object.fromEntries(STAMPS.filter(st => STAMP_PROGRESS[st.id] && !s.stamps.includes(st.id)).map(st => { try { const [h, n] = STAMP_PROGRESS[st.id](s); return [st.id, [Math.min(h, n), n]]; } catch { return [st.id, null]; } })) };
+    return { coins: s.coins, items: s.items, museum: s.museum, bugbook: s.bugbook || {}, total: Object.keys(SPECIES).length, decor: s.decor.length, house: s.house, loan: HOUSE_LOAN[s.house.level] || null, friends: s.friends, turnips: s.turnips, turnipPrice: s.turnipPrice, photos: s.photos, shaken: s.shaken, songs: s.songs, stamps: s.stamps, cosy: s.cosy, tune: s.tune, hot: s.hot, golden: s.golden, rides: s.rides, blooms: s.blooms, camper: s.camper, metCampers: s.metCampers, islets: s.islets, farVisited: s.farVisited || {}, inspo: s.inspo || [], sky: s.sky || [], hats: s.look.hats || [0], glasses: s.look.glasses_owned || [0], stampDays: s.stampDays || {}, drawings: s.drawings || [], photoLog: s.photoLog || [], dishes: s.dishes || [], flag: s.look.flag || 0, postcards: s.postcards || [], stampProg: Object.fromEntries(STAMPS.filter(st => STAMP_PROGRESS[st.id] && !s.stamps.includes(st.id)).map(st => { try { const [h, n] = STAMP_PROGRESS[st.id](s); return [st.id, [Math.min(h, n), n]]; } catch { return [st.id, null]; } })) };
   }
   freeSpot() { return freeSpot(this.s.decor); }
 }

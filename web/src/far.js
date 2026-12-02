@@ -145,7 +145,7 @@ export function buildFarIslands(scene) {
     const ray = new THREE.Raycaster(), hits = [], meshes = []; m.traverse(o => { if (o.isMesh && !o.material.transparent) meshes.push(o); });
     for (let x = -9; x <= 9; x += 1.5) for (let z = -9; z <= 9; z += 1.5) { const from = ruin.localToWorld(new THREE.Vector3(x, 30, z));
       ray.set(from, new THREE.Vector3(0, -1, 0)); const h = ray.intersectObjects(meshes, false)[0]; if (h && h.face && h.face.normal.y > 0.7) hits.push(h.point.clone()); }
-    hits.sort((a, b) => b.y - a.y); for (const h of hits) { if (perches.length >= 6) break; if (perches.every(p => p.distanceTo(h) > 4)) perches.push({ at: h, taken: false }); } });
+    hits.sort((a, b) => b.y - a.y); for (const h of hits) { if (perches.length >= 6) break; if (perches.every(p => p.at.distanceTo(h) > 4)) perches.push({ at: h, taken: false }); } });
   // the height of the hills at a point (model units; three x = model x, three z = -model y)
   // goats live in the meadow and now and then hop up the terraces to graze
   const T = B.terraces, terH = (x, z) => { const d = Math.hypot(x - T.c[0], -z - T.c[1]); let h = 0;

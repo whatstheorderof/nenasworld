@@ -450,3 +450,22 @@ body.charting #phone-btn, body.charting #phone { visibility: hidden; }
   #panel { bottom: calc(8px + env(safe-area-inset-bottom)) !important; z-index: 7; }
   #back-nena { bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
+/* the bug book: stickers, shadows for the ones not found yet, and a shimmer on the glowing ones */
+.bb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bb-st { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 5px; background: #fff8e8; border: 2px dashed #d9b48a; border-radius: 14px; }
+.bb-st img { width: 100%; height: 56px; object-fit: contain; transform: rotate(-4deg); }
+.bb-st:nth-child(even) img { transform: rotate(5deg); }
+.bb-st span:not(.emo) { font-size: 11.5px; font-weight: 800; line-height: 1.1; text-align: center; text-transform: capitalize; }
+.emo { font-size: 38px; line-height: 56px; height: 56px; filter: drop-shadow(0 0 0 #fff) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 2px 2px rgba(29, 37, 69, .35)); }
+.bb-st.none img, .bb-st.none .emo, .bb-big.none img, .bb-big.none .emo { filter: brightness(0) opacity(.18); }
+.bb-st.glow:not(.none) { background: radial-gradient(circle at 50% 40%, #f4ffd9, #fff8e8 70%); }
+.bb-st.glow:not(.none) img { animation: bb-shine 2.6s ease-in-out infinite; }
+@keyframes bb-shine { 50% { filter: drop-shadow(0 0 6px #c8ff3c) brightness(1.08); } }
+body.calm .bb-st img { animation: none; }
+.bb-big { display: grid; place-items: center; height: 150px; background: #fff8e8; border: 2px dashed #d9b48a; border-radius: 18px; margin-bottom: 8px; }
+.bb-big img { max-width: 88%; max-height: 140px; } .bb-big .emo { font-size: 80px; line-height: 1; height: auto; }
+.bb-big.glow:not(.none) img { animation: bb-shine 2.6s ease-in-out infinite; }
+.bb-glow { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; font-size: 13px; font-weight: 800; }
+.bb-glow i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); box-shadow: 0 0 6px currentColor; }
+.bb-where { margin: 0 0 6px; font-weight: 800; font-size: 14px; }
+#ph-title { text-transform: none; }

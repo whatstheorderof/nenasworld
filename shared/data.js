@@ -43,10 +43,20 @@ export const SPECIES = {
   squid: { cat: 'fish', where: 'sea', v: 80, s: [3, 0] }, lanternfish: { cat: 'fish', where: 'sea', v: 120, s: [2, 3] }, 'moon ray': { cat: 'fish', where: 'sea', v: 500, rare: 1 },
   ladybird: { cat: 'bug', v: 20, s: [0, 1] }, 'blue butterfly': { cat: 'bug', v: 50, s: [0, 1] }, cricket: { cat: 'bug', v: 30, s: [1, 2] }, 'stag beetle': { cat: 'bug', v: 110, s: [1] },
   firefly: { cat: 'bug', v: 60, s: [1] }, 'snow moth': { cat: 'bug', v: 70, s: [3] }, 'pond skater': { cat: 'bug', v: 35 }, 'emerald dragonfly': { cat: 'bug', v: 350, rare: 1 },
+  // glowing bugs (and one lookalike) that live out on the far islands; she finds them on balloon trips. The fire beetle also comes to her garden on warm nights.
+  // isle: where it lives; glow: the colours it shines (for the book and the lights you see); fact: a line for her bug book
+  'railroad worm': { cat: 'bug', v: 220, isle: 'wood', glow: ['#c8ff3c', '#ff3b2b'], fact: 'Rows of yellow-green lights down its sides like the windows of a night train, and a red one on its head.' },
+  'fire beetle': { cat: 'bug', v: 160, isle: 'ruin', home: 1, night: 1, s: [1, 2], glow: ['#9dff4f', '#ffb23a'], fact: 'A click beetle with two green lamps on its shoulders that shine steadily, and an orange one underneath that only shows when it flies.' },
+  'candle beetle': { cat: 'bug', v: 240, isle: 'pompom', glow: ['#9dff4f', '#ffe14a'], fact: 'Dark brown with big eyes and a golden shield. Two green lights in front, a yellow glow behind, and it never blinks.' },
+  'cucubano': { cat: 'bug', v: 260, isle: 'grove', glow: ['#9dff4f', '#ffb23a'], fact: 'Two green headlights and an amber backlight, each switched on by itself. People mistake it for a firefly.' },
+  'glowing cockroach': { cat: 'bug', v: 480, isle: 'ember', rare: 1, glow: ['#c8ff3c'], fact: 'A giant roach with three lights on its back, two big and one small. Only ever found once, near a volcano.' },
+  'soldier beetle': { cat: 'bug', v: 90, isle: 'bloom', fact: 'Soft and orange with leathery wings. It looks just like a firefly, but it never glows.' },
   'sea star': { cat: 'sea', v: 30 }, urchin: { cat: 'sea', v: 45 }, scallop: { cat: 'sea', v: 60 }, 'sea cucumber': { cat: 'sea', v: 40 }, 'pearl oyster': { cat: 'sea', v: 450, rare: 1 },
   'Pond at Dusk': { cat: 'art', v: 300 }, 'Fence, Forty Planks': { cat: 'art', v: 300 }, 'Portrait of a Fish': { cat: 'art', v: 300 }, 'The Long Night': { cat: 'art', v: 300 }, 'Two Tents': { cat: 'art', v: 300 }, 'Sea, Mostly': { cat: 'art', v: 300 },
   ammonite: { cat: 'fossil', v: 150 }, trilobite: { cat: 'fossil', v: 160 }, 'fern imprint': { cat: 'fossil', v: 120 }, 'old tooth': { cat: 'fossil', v: 180 }, 'giant feather': { cat: 'fossil', v: 220 }, 'tiny skull': { cat: 'fossil', v: 260 },
 };
+export const GLOW_BUGS = Object.keys(SPECIES).filter(k => SPECIES[k].glow);
+export const isleBugs = id => Object.keys(SPECIES).filter(k => SPECIES[k].isle === id);
 export const CATS = { fish: 'Fish', bug: 'Bugs', sea: 'Sea creatures', fossil: 'Fossils', art: 'Paintings' };
 export const SEASON_FIND = ['blossom petals', 'sea glass', 'mushroom', 'snowflake'];
 // Flowers: three colours come from seed. Patches of different colours growing near each
@@ -63,6 +73,7 @@ export const STAMPS = [
   { id: 'first', name: 'First Catch', hint: 'catch a first fish', coins: 50, test: s => (s.n.go_fishing || 0) + (s.n.sea_fishing || 0) >= 1 },
   { id: 'angler', name: 'Patient Angler', hint: 'go fishing 20 times', coins: 300, gold: 'rod', test: s => (s.n.go_fishing || 0) + (s.n.sea_fishing || 0) >= 20 },
   { id: 'bugs', name: 'Friend of Small Things', hint: 'catch 15 bugs', coins: 300, gold: 'net', test: s => (s.n.catch_bugs || 0) >= 15 },
+  { id: 'glow', name: 'Night Lights', hint: 'find all five glowing bugs', coins: 400, test: s => GLOW_BUGS.every(k => s.bugbook?.[k]) },
   { id: 'diver', name: 'Deep Breath', hint: 'dive 10 times', coins: 200, test: s => (s.n.dive || 0) >= 10 },
   { id: 'curator', name: 'Junior Curator', hint: 'give the museum 10 things', coins: 500, test: s => Object.values(s.museum).reduce((t, a) => t + a.length, 0) >= 10 },
   { id: 'fullmuseum', name: 'Nothing Left To Find', hint: 'fill the whole museum', coins: 3000, test: s => Object.values(s.museum).reduce((t, a) => t + a.length, 0) >= Object.keys(SPECIES).length },
@@ -103,7 +114,7 @@ export const STAMPS = [
 const nn = (s, ...ks) => ks.reduce((t, k) => t + (s.n?.[k] || 0), 0), inMuseum = s => Object.values(s.museum || {}).reduce((t, a) => t + a.length, 0);
 const visited = (s, ks) => ks.filter(k => s.farVisited?.[k]).length, friendsAt = (s, v) => Object.values(s.friends || {}).filter(x => x >= v).length;
 export const STAMP_PROGRESS = {
-  first: s => [nn(s, 'go_fishing', 'sea_fishing'), 1], angler: s => [nn(s, 'go_fishing', 'sea_fishing'), 20], bugs: s => [nn(s, 'catch_bugs'), 15], diver: s => [nn(s, 'dive'), 10],
+  first: s => [nn(s, 'go_fishing', 'sea_fishing'), 1], angler: s => [nn(s, 'go_fishing', 'sea_fishing'), 20], bugs: s => [nn(s, 'catch_bugs'), 15], glow: s => [GLOW_BUGS.filter(k => s.bugbook?.[k]).length, GLOW_BUGS.length], diver: s => [nn(s, 'dive'), 10],
   curator: s => [inMuseum(s), 10], fullmuseum: s => [inMuseum(s), Object.keys(SPECIES).length], maker: s => [nn(s, 'craft'), 5], designer: s => [nn(s, 'decorate'), 10],
   green: s => [nn(s, 'plant_tree', 'plant_flowers', 'harvest'), 6], neighbour: s => [friendsAt(s, 5), Object.keys(s.friends || {}).length], home: s => [s.house?.level || 0, 3],
   cocoa: s => [nn(s, 'drink_cocoa'), 10], flyer: s => [visited(s, ['ember', 'wood', 'glass']), 3], skyhopper: s => [visited(s, ['ember', 'wood', 'glass', 'bloom', 'ruin', 'pompom', 'pavilion', 'grove']), 8],
@@ -113,8 +124,8 @@ export const STAMP_PROGRESS = {
   kite: s => [nn(s, 'fly_kite'), 3], storm: s => [nn(s, 'watch_storm'), 2], keeper: s => [nn(s, 'watch_beam'), 5], farsight: s => [Object.keys(s.farSeen || {}).length, 3],
   chatter: s => [nn(s, 'visitor_chat'), 10], regulars: s => [(s.chatNames || []).length, 10], rider: s => [s.rides || 0, 20],
 };
-export function catchOne(cat, where, season, lucky = false, rand = Math.random) {
-  const pool = Object.entries(SPECIES).filter(([, s]) => s.cat === cat && (!where || s.where === where) && (!s.s || s.s.includes(season)));
+export function catchOne(cat, where, season, lucky = false, rand = Math.random, night = false) {
+  const pool = Object.entries(SPECIES).filter(([, s]) => s.cat === cat && (!where || s.where === where) && (!s.s || s.s.includes(season)) && (!s.isle || s.home) && (!s.night || night));   // island bugs are found on trips
   const total = pool.reduce((t, [, s]) => t + (s.rare ? (lucky ? 0.4 : 0.12) : 1), 0);
   let r = rand() * total;
   for (const [name, s] of pool) { r -= s.rare ? (lucky ? 0.4 : 0.12) : 1; if (r <= 0) return name; }

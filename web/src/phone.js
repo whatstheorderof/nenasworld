@@ -17,6 +17,7 @@ const G = {
   settings: `<circle cx="12" cy="12" r="2.8" ${W}/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6" ${W}/>`,
   cases: `<rect x="7" y="3.8" width="10" height="16.4" rx="2.6" ${W}/><path d="M10.5 6.5h3" ${W}/><path d="M9.6 12.5l1.6-1.4 1.6 1.4 1.6-1.4" ${W} stroke-width="1.7"/>`,
   help: `<circle cx="12" cy="12" r="7.5" ${W}/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7M12 16.2h.01" ${W}/>`,
+  bugbook: `<ellipse cx="12" cy="13.5" rx="4.6" ry="6" ${W}/><path d="M12 7.5v12M9.5 6.2L8 4.2M14.5 6.2L16 4.2M7.4 11H4.8M7.4 15H4.8M16.6 11h2.6M16.6 15h2.6" ${W}/><circle cx="10" cy="11.5" r="1" fill="#fff"/><circle cx="14" cy="11.5" r="1" fill="#fff"/>`,
   share: `<path d="M12 14.5V4.5M8.5 8L12 4.5 15.5 8" ${W}/><path d="M6.5 11.5v7h11v-7" ${W}/>`,
 };
 const APPS = [
@@ -24,7 +25,7 @@ const APPS = [
   ['leave', 'Leave a note', '#e0607e'], ['stamps', 'Stamps', '#e0a91c'], ['things', 'Belongings', '#a0703f'],
   ['makes', 'Creations', '#8a62d0'], ['memory', 'Memories', '#d4577c'], ['chart', 'Sea chart', '#2d9c93'],
   ['camera', 'Camera', '#7a55c9'], ['world', 'World diary', '#3a73c4'], ['settings', 'Settings', '#6c7489'],
-  ['cases', 'Phone case', '#e86fa6'], ['help', 'Tour', '#e88a2e'], ['share', 'Share', '#3794a8'],
+  ['cases', 'Phone case', '#e86fa6'], ['help', 'Tour', '#e88a2e'], ['bugbook', 'Bug book', '#5fa83a'],
 ];
 // cases: plain colours, and a few patterned ones that unlock as stamps are collected
 export const CASES = [
@@ -59,12 +60,12 @@ export function initPhone(api) {
   const backHome = () => { sub.hidden = true; home.hidden = false; title.textContent = 'Phone'; };
   btn.onclick = () => (ph.hidden ? open() : close());
   ph.querySelector('.ph-close').onclick = () => close();
-  ph.querySelector('.ph-back').onclick = () => { backHome(); ph.querySelector('.ph-app')?.focus(); };
+  const backBtn = ph.querySelector('.ph-back'), homeBack = () => { backHome(); ph.querySelector('.ph-app')?.focus(); }; backBtn.onclick = homeBack;
   // like the real thing, the heading says which app you're on
   for (const a of ph.querySelectorAll('.ph-app')) { const name = a.querySelector('.lbl').textContent;
     a.addEventListener('mouseenter', () => { if (sub.hidden) title.textContent = name; }); a.addEventListener('focus', () => { if (sub.hidden) title.textContent = name; });
     a.addEventListener('mouseleave', () => { if (sub.hidden) title.textContent = 'Phone'; }); }
-  const screen = (name, html, wire) => { home.hidden = true; sub.hidden = false; title.textContent = name; subBody.innerHTML = html; wire?.(subBody); sub.querySelector('.ph-back').focus(); };
+  const screen = (name, html, wire) => { backBtn.onclick = homeBack; home.hidden = true; sub.hidden = false; title.textContent = name; subBody.innerHTML = html; wire?.(subBody); sub.querySelector('.ph-back').focus(); };
   const camera = () => screen('Camera', `
       <button type="button" class="ph-row big${api.isFreeCam() ? ' on' : ''}" data-do="roam" aria-pressed="${api.isFreeCam()}">${api.isFreeCam() ? 'Stop roaming, follow Nena' : 'Roam the island yourself'}</button>
       <h3>View</h3><div class="ph-chips" role="radiogroup" aria-label="Camera view">${[['follow', 'Follow Nena'], ['close', 'Close-up'], ['drift', 'Slow drift'], ['island', 'Whole island']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${api.getView() === v}" data-view="${v}">${l}</button>`).join('')}</div>
@@ -78,9 +79,20 @@ export function initPhone(api) {
     screen('Phone case', `<p class="ph-note">Patterned cases come with stamps. You have ${n}.</p><div class="ph-cases" role="radiogroup" aria-label="Phone case">${CASES.map(c => { const locked = (c.stamps || 0) > n;
       return `<button type="button" role="radio" aria-checked="${cur === c.id}" data-case="${c.id}" ${locked ? 'disabled' : ''}><i style="background:${c.bg}"></i><span>${c.name}</span>${locked ? `<small>${c.stamps} stamps</small>` : ''}</button>`; }).join('')}</div>`, b => {
       for (const x of b.querySelectorAll('[data-case]')) x.onclick = () => { setCase(x.dataset.case); for (const y of b.querySelectorAll('[data-case]')) y.setAttribute('aria-checked', String(y === x)); }; }); };
+  // her bug book: a sticker for every bug she has caught, a shadow for the ones still out there
+  const bugbook = () => { const B = api.bugbook(), all = api.bugs(), got = all.filter(b => B[b.name]).length;
+    screen('Bug book', `<p class="ph-note">${got} of ${all.length} stickers. Glowing ones shine in the dark.</p><div class="bb-grid">${all.map(b => { const has = !!B[b.name];
+      return `<button type="button" class="bb-st${has ? '' : ' none'}${b.glow ? ' glow' : ''}" data-bug="${b.name}" aria-label="${has ? b.name : 'Not found yet'}">${b.img ? `<img src="${b.img}" alt="" loading="lazy">` : `<span class="emo">${b.emoji}</span>`}<span>${has ? b.name : '?'}</span></button>`; }).join('')}</div>`, s => {
+      for (const x of s.querySelectorAll('[data-bug]')) x.onclick = () => bug(all.find(b => b.name === x.dataset.bug)); }); };
+  const bug = b => { const got = api.bugbook()[b.name];
+    screen(got ? b.name.replace(/^./, c => c.toUpperCase()) : 'Not found yet', `<div class="bb-big${got ? '' : ' none'}${b.glow ? ' glow' : ''}">${b.img ? `<img src="${b.img}" alt="">` : `<span class="emo">${b.emoji}</span>`}</div>
+      ${b.glow ? `<p class="bb-glow">${b.glow.map(c => `<i style="background:${c}"></i>`).join('')} glows</p>` : ''}
+      <p class="bb-where">${b.where}</p>${got ? `<p>${b.fact || ''}</p><p class="ph-note">First caught on day ${got.day}${got.n > 1 ? ` · caught ${got.n} times` : ''}</p>` : `<p class="ph-note">She hasn't caught one yet.</p>`}`);
+    sub.querySelector('.ph-back').onclick = () => bugbook(); };
   ph.querySelector('.ph-grid').onclick = e => { const a = e.target.closest('[data-app]'); if (!a) return; const id = a.dataset.app;
     if (id === 'camera') return camera();
     if (id === 'cases') return cases();
+    if (id === 'bugbook') return bugbook();
     close(false);
     if (id === 'chart') api.openChart(); else if (id === 'world') location.href = 'world.html'; else if (id === 'help') api.guide(); else if (id === 'share') api.shareView(); else api.show(id); };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !ph.hidden) { e.stopPropagation(); if (!sub.hidden) { backHome(); ph.querySelector('.ph-app')?.focus(); } else close(); } }, true);
