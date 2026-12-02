@@ -44,6 +44,21 @@ function crackle(vol) {   // a pop of the campfire: a tiny burst of bright noise
   const len = 0.02 + Math.random() * 0.05; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25 * vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   src.connect(f); f.connect(g); g.connect(master); src.start(t, Math.random() * 1.5); src.stop(t + len + 0.02);
 }
+// a footstep: a burst of filtered noise shaped for what's underfoot, with a soft thump for the weight of it
+const STEP = { grass: ['bandpass', 1700, 0.9, 0.09, 0.16, 90], stone: ['highpass', 2600, 0.7, 0.05, 0.13, 140], wood: ['bandpass', 750, 1.4, 0.07, 0.15, 170],
+  sand: ['lowpass', 1100, 0.7, 0.12, 0.14, 70], snow: ['bandpass', 2300, 0.6, 0.14, 0.2, 60] };
+function step(kind, foot, run) {
+  const [type, freq, q, len, vol, thump] = STEP[kind] || STEP.grass, t = ctx.currentTime, k = run ? 1.25 : 1, side = foot ? 1 : 0.86;
+  const bursts = kind === 'snow' ? 3 : 1;   // snow crunches in little pieces
+  for (let i = 0; i < bursts; i++) {
+    const at = t + i * 0.035, src = ctx.createBufferSource(); src.buffer = noise; src.playbackRate.value = 0.8 + Math.random() * 0.5;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq * (0.85 + Math.random() * 0.3) * side; f.Q.value = q;
+    const g = ctx.createGain(), l = len * (0.8 + Math.random() * 0.4) / bursts * (kind === 'snow' ? 1.8 : 1);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol * k / Math.sqrt(bursts), at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + l);
+    src.connect(f); f.connect(g); g.connect(master); src.start(at, Math.random() * 1.5); src.stop(at + l + 0.02);
+  }
+  tone(thump * side, t, 0.07, 'sine', 0.05 * k, thump * 0.6);
+}
 function gull(vol) {   // two or three falling cries
   const t = ctx.currentTime, n = 2 + (Math.random() * 2 | 0), hi = 1300 + Math.random() * 300;
   for (let i = 0; i < n; i++) tone(hi, t + i * 0.22, 0.18, 'sawtooth', 0.03 * vol, hi * 0.62);
@@ -93,6 +108,7 @@ export const sound = {
   },
   stamp() { if (!ctx || !enabled) return; const t = ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.5, 'triangle', 0.12)); },
   blip() { if (!ctx || !enabled) return; const t = ctx.currentTime; tone(880, t, 0.12, 'sine', 0.08, 1320); },
+  step(kind, foot, run) { if (ctx && enabled) step(kind, foot, run); },
   pop() { if (!ctx || !enabled) return; tone(520, ctx.currentTime, 0.09, 'sine', 0.06, 760); },
   // so the tune player can share the volume and on/off
   debug() { return ctx ? { state: ctx.state, gain: +master.gain.value.toFixed(2), rain: +layers.rain.g.gain.value.toFixed(3), sea: +layers.sea.g.gain.value.toFixed(3), fall: +layers.fall.g.gain.value.toFixed(3) } : null; },

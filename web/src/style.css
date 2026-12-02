@@ -469,3 +469,27 @@ body.calm .bb-st img { animation: none; }
 .bb-glow i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); box-shadow: 0 0 6px currentColor; }
 .bb-where { margin: 0 0 6px; font-weight: 800; font-size: 14px; }
 #ph-title { text-transform: none; }
+
+/* ---- the camera button (beside the phone), its menu, and walking about ---- */
+#cam-btn { position: fixed; right: 136px; bottom: 18px; z-index: 5; width: 56px; height: 52px; display: grid; place-items: center; background: var(--paper); border: 3px solid var(--line); border-radius: 18px; box-shadow: 0 4px 0 var(--line); padding: 0; }
+#cam-btn svg { width: 32px; height: 32px; }
+#cam-btn:hover { background: #fff1d6; } #cam-btn:active, #cam-btn.on { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+#cam-btn:focus-visible, #campop button:focus-visible, #walkhelp button:focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
+#campop { position: fixed; right: 18px; bottom: 84px; z-index: 6; width: 300px; max-width: calc(100vw - 24px); max-height: calc(100vh - 110px); overflow: auto; background: var(--paper); border: 3px solid var(--line); border-radius: 22px; box-shadow: 0 6px 0 var(--line); padding: 12px 14px 14px; animation: ph-up .2s cubic-bezier(.2, 1.3, .5, 1); }
+#campop h2 { margin: 0 0 6px; font-size: 20px; font-weight: 900; }
+#campop h3 { margin: 12px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: #4d5470; }
+#campop .ph-row small { display: block; font-size: 12px; font-weight: 700; color: #4d5470; margin-top: 2px; }
+#campop .ph-row.on small { color: #fff; }
+body.calm #campop { animation: none; }
+body.charting #cam-btn, body.charting #campop { visibility: hidden; }
+#walkhelp { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; background: rgba(255, 250, 240, .94); border: 3px solid var(--line); border-radius: 999px; box-shadow: 0 3px 0 var(--line); font-size: 13px; font-weight: 800; max-width: calc(100vw - 230px); }
+#walkhelp button { flex: none; padding: 5px 12px; background: var(--orange-fill); color: #fff; border: 2.5px solid var(--line); border-radius: 999px; font-weight: 900; font-size: 13px; }
+body.walking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 1.5px rgba(29, 37, 69, .6); pointer-events: none; z-index: 3; }
+body.walking #status, body.walking #back-nena { display: none !important; }
+#walkpad { position: fixed; left: 22px; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 5; width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 250, 240, .35); border: 3px solid rgba(29, 37, 69, .55); touch-action: none; display: grid; place-items: center; }
+#walkpad i { width: 52px; height: 52px; border-radius: 50%; background: var(--paper); border: 3px solid var(--line); box-shadow: 0 3px 0 var(--line); }
+@media (max-width: 700px) {
+  #cam-btn { right: 118px; bottom: calc(10px + env(safe-area-inset-bottom)); width: 50px; height: 46px; border-width: 2.5px; box-shadow: 0 3px 0 var(--line); }
+  #campop { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom)); width: min(330px, calc(100vw - 20px)); animation: none; }
+  #walkhelp { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: calc(100vw - 20px); font-size: 12px; white-space: nowrap; }
+}

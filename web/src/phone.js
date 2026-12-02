@@ -24,7 +24,7 @@ const APPS = [
   ['diary', 'Diary', '#f2792e'], ['feed', 'Lately', '#4fa3e0'], ['chat', 'Chat', '#3fae6a'],
   ['leave', 'Leave a note', '#e0607e'], ['stamps', 'Stamps', '#e0a91c'], ['things', 'Belongings', '#a0703f'],
   ['makes', 'Creations', '#8a62d0'], ['memory', 'Memories', '#d4577c'], ['chart', 'Sea chart', '#2d9c93'],
-  ['camera', 'Camera', '#7a55c9'], ['world', 'World diary', '#3a73c4'], ['settings', 'Settings', '#6c7489'],
+  ['share', 'Share', '#3794a8'], ['world', 'World diary', '#3a73c4'], ['settings', 'Settings', '#6c7489'],
   ['cases', 'Phone case', '#e86fa6'], ['help', 'Tour', '#e88a2e'], ['bugbook', 'Bug book', '#5fa83a'],
 ];
 // cases: plain colours, and a few patterned ones that unlock as stamps are collected
@@ -55,7 +55,7 @@ export function initPhone(api) {
   const setCase = id => { const c = CASES.find(x => x.id === id) || CASES[0]; ph.querySelector('.ph-case').style.background = c.bg; ph.dataset.case = c.id; try { localStorage.setItem('nena-phone-case', c.id); } catch {} };
   setCase((() => { try { return localStorage.getItem('nena-phone-case'); } catch { return null; } })() || 'cream');
   const tick = () => { const s = api.status(); ph.querySelector('.ph-wx').textContent = s.weather; ph.querySelector('.ph-time').textContent = s.time; ph.querySelector('.ph-day').textContent = s.day; };
-  const open = () => { if (!ph.hidden) return; lastFocus = document.activeElement; backHome(); tick(); ph.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.classList.add('on'); ph.querySelector('.ph-app')?.focus(); };
+  const open = () => { if (!ph.hidden) return; api.onOpen?.(); lastFocus = document.activeElement; backHome(); tick(); ph.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.classList.add('on'); ph.querySelector('.ph-app')?.focus(); };
   const close = (refocus = true) => { if (ph.hidden) return; ph.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('on'); if (refocus && lastFocus?.isConnected) lastFocus.focus(); };
   const backHome = () => { sub.hidden = true; home.hidden = false; title.textContent = 'Phone'; };
   btn.onclick = () => (ph.hidden ? open() : close());
@@ -66,15 +66,6 @@ export function initPhone(api) {
     a.addEventListener('mouseenter', () => { if (sub.hidden) title.textContent = name; }); a.addEventListener('focus', () => { if (sub.hidden) title.textContent = name; });
     a.addEventListener('mouseleave', () => { if (sub.hidden) title.textContent = 'Phone'; }); }
   const screen = (name, html, wire) => { backBtn.onclick = homeBack; home.hidden = true; sub.hidden = false; title.textContent = name; subBody.innerHTML = html; wire?.(subBody); sub.querySelector('.ph-back').focus(); };
-  const camera = () => screen('Camera', `
-      <button type="button" class="ph-row big${api.isFreeCam() ? ' on' : ''}" data-do="roam" aria-pressed="${api.isFreeCam()}">${api.isFreeCam() ? 'Stop roaming, follow Nena' : 'Roam the island yourself'}</button>
-      <h3>View</h3><div class="ph-chips" role="radiogroup" aria-label="Camera view">${[['follow', 'Follow Nena'], ['close', 'Close-up'], ['drift', 'Slow drift'], ['island', 'Whole island']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${api.getView() === v}" data-view="${v}">${l}</button>`).join('')}</div>
-      <h3>Filter</h3><div class="ph-looks" role="radiogroup" aria-label="Picture style">${api.LOOKS.map(([v, l]) => `<button type="button" role="radio" aria-checked="${api.getLook() === v}" data-look="${v}"><i class="lk lk-${v}"></i>${l}</button>`).join('')}</div>
-      <button type="button" class="ph-row" data-do="share">Copy a link to this view</button>`, b => {
-    b.querySelector('[data-do=roam]').onclick = () => { api.toggleFreeCam(); close(false); };
-    b.querySelector('[data-do=share]').onclick = () => { api.shareView(); };
-    for (const x of b.querySelectorAll('[data-view]')) x.onclick = () => { api.setView(x.dataset.view); for (const y of b.querySelectorAll('[data-view]')) y.setAttribute('aria-checked', String(y === x)); };
-    for (const x of b.querySelectorAll('[data-look]')) x.onclick = () => { api.setLook(x.dataset.look); for (const y of b.querySelectorAll('[data-look]')) y.setAttribute('aria-checked', String(y === x)); }; });
   const cases = () => { const n = api.stampCount(), cur = ph.dataset.case;
     screen('Phone case', `<p class="ph-note">Patterned cases come with stamps. You have ${n}.</p><div class="ph-cases" role="radiogroup" aria-label="Phone case">${CASES.map(c => { const locked = (c.stamps || 0) > n;
       return `<button type="button" role="radio" aria-checked="${cur === c.id}" data-case="${c.id}" ${locked ? 'disabled' : ''}><i style="background:${c.bg}"></i><span>${c.name}</span>${locked ? `<small>${c.stamps} stamps</small>` : ''}</button>`; }).join('')}</div>`, b => {
@@ -90,7 +81,6 @@ export function initPhone(api) {
       <p class="bb-where">${b.where}</p>${got ? `<p>${b.fact || ''}</p><p class="ph-note">First caught on day ${got.day}${got.n > 1 ? ` · caught ${got.n} times` : ''}</p>` : `<p class="ph-note">She hasn't caught one yet.</p>`}`);
     sub.querySelector('.ph-back').onclick = () => bugbook(); };
   ph.querySelector('.ph-grid').onclick = e => { const a = e.target.closest('[data-app]'); if (!a) return; const id = a.dataset.app;
-    if (id === 'camera') return camera();
     if (id === 'cases') return cases();
     if (id === 'bugbook') return bugbook();
     close(false);
@@ -99,4 +89,33 @@ export function initPhone(api) {
   addEventListener('pointerdown', e => { if (!ph.hidden && !ph.contains(e.target) && !btn.contains(e.target)) close(false); });
   setInterval(() => { if (!ph.hidden) tick(); }, 2000);
   return { open, close, badge: on => { for (const d of document.querySelectorAll('#phone-btn .ph-dot, #phone .ph-dot')) d.hidden = !on; } };
+}
+
+// The camera has its own button beside the phone: walk about at her height, fly freely, pick a view or a filter, share the view.
+export function initCamera(api) {
+  const btn = document.createElement('button'), pop = document.createElement('div');
+  btn.id = 'cam-btn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Camera'); btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
+  btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8h3.2l1.7-2.6h7.2L17.3 8h3.2v11h-17z" fill="#fffaf0" stroke="#1d2545" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13.3" r="3.6" fill="#7fd3f0" stroke="#1d2545" stroke-width="2"/></svg>`;
+  pop.id = 'campop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Camera'); pop.hidden = true;
+  document.body.append(btn, pop);
+  const render = () => {
+    const walking = api.isWalking(), roaming = api.isFreeCam();
+    pop.innerHTML = `<h2>Camera</h2>
+      <button type="button" class="ph-row big${walking ? ' on' : ''}" data-do="walk" aria-pressed="${walking}">${walking ? 'Stop walking' : 'Walk around at her height'}<small>${walking ? 'Back to watching' : 'First person, with footsteps'}</small></button>
+      <button type="button" class="ph-row${roaming ? ' on' : ''}" data-do="roam" aria-pressed="${roaming}">${roaming ? 'Stop flying, follow Nena' : 'Fly around freely'}</button>
+      <h3>View</h3><div class="ph-chips" role="radiogroup" aria-label="Camera view">${[['follow', 'Follow Nena'], ['close', 'Close-up'], ['drift', 'Slow drift'], ['island', 'Whole island']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${!walking && !roaming && api.getView() === v}" data-view="${v}">${l}</button>`).join('')}</div>
+      <h3>Filter</h3><div class="ph-looks" role="radiogroup" aria-label="Picture style">${api.LOOKS.map(([v, l]) => `<button type="button" role="radio" aria-checked="${api.getLook() === v}" data-look="${v}"><i class="lk lk-${v}"></i>${l}</button>`).join('')}</div>
+      <button type="button" class="ph-row" data-do="share">Copy a link to this view</button>`;
+    pop.querySelector('[data-do=walk]').onclick = () => { api.toggleWalk(); close(); };
+    pop.querySelector('[data-do=roam]').onclick = () => { if (api.isWalking()) api.toggleWalk(); api.toggleFreeCam(); close(); };
+    pop.querySelector('[data-do=share]').onclick = () => api.shareView();
+    for (const x of pop.querySelectorAll('[data-view]')) x.onclick = () => { if (api.isWalking()) api.toggleWalk(); api.setView(x.dataset.view); render(); };
+    for (const x of pop.querySelectorAll('[data-look]')) x.onclick = () => { api.setLook(x.dataset.look); for (const y of pop.querySelectorAll('[data-look]')) y.setAttribute('aria-checked', String(y === x)); };
+  };
+  const open = () => { render(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.classList.add('on'); api.onOpen?.(); pop.querySelector('button')?.focus(); };
+  const close = (refocus = false) => { if (pop.hidden) return; pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('on'); if (refocus) btn.focus(); };
+  btn.onclick = () => (pop.hidden ? open() : close());
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(true); } }, true);
+  addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(); });
+  return { close };
 }

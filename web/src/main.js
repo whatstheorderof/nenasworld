@@ -5,7 +5,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { crtPass, pixelPass } from './looks.js';
-import { initPhone } from './phone.js';
+import { initPhone, initCamera } from './phone.js';
+import { createWalk } from './walk.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { PLACES, NEEDS, ISLETS, WORLD, SKY_ISLANDS, TRIP_ISLES, LONE_ISLES, BALLOON, FORAGE, CAMPERS, TOWN_ISLANDS, NEIGHBOURS, isletPos, isleSpot, islePos, townPos, site, RIVER, RUIN_ISLE, BLOOM_ISLE } from '../../shared/world.js';
 import { kitModel as kitM, whenKit as whenK, flutter, snowCover } from './kit.js';
@@ -1031,7 +1032,8 @@ function frame() {
   if (wx.snow > 0.02) { for (let i = 0; i < SNOW; i++) { let y = sp.getY(i) - dt * (1.5 + (i % 5) * 0.3); if (y < 0) y = 30; sp.setY(i, y); } sp.needsUpdate = true; }
 
   if (flight) { flight.t = settings.calm ? 1 : Math.min(1, flight.t + dt * (flight.sp || 0.7)); const e = flight.t * flight.t * (3 - 2 * flight.t); controls.target.lerpVectors(flight.from, flight.to, e); camera.position.lerpVectors(flight.fromCam, flight.toCam, e); if (flight.t >= 1 || keys.size) flight = null; }
-  if (freeCam) {
+  if (walk?.on) { /* walking: walk.update moves the camera */ }
+  else if (freeCam) {
     const sp = (keys.has('shift') ? 40 : 16) * dt, f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x), mv = new THREE.Vector3();
     if (keys.has('w') || keys.has('arrowup')) mv.add(f); if (keys.has('s') || keys.has('arrowdown')) mv.sub(f); if (keys.has('d') || keys.has('arrowright')) mv.add(r); if (keys.has('a') || keys.has('arrowleft')) mv.sub(r);
     if (keys.has('e')) mv.y += 1; if (keys.has('q')) mv.y -= 1;
@@ -1060,7 +1062,7 @@ function frame() {
       camera.position.copy(controls.target).add(off); }
   }
   cloudFade.uCamPos.value.copy(camera.position);
-  controls.update();
+  if (walk?.on) walk.update(dt); else controls.update();
   { const L = town.town.userData.lagoon, under = L && camera.position.y < L.surf - 0.02 && L.inLagoon(camera.position.x, camera.position.z);
     $('underwater').classList.toggle('on', !!under);
     if (under) { const lum = scene.background?.isColor ? Math.min(1, 0.35 + scene.background.r + scene.background.g) : 1; scene.fog.color.set(0x1f8fa8).multiplyScalar(Math.min(1, lum)); scene.fog.near = 1; scene.fog.far = 34; } }
@@ -1109,11 +1111,16 @@ const phone = initPhone({
   show: p => show(p), openChart: () => $('map-btn').click(), guide: () => { close(); showGuide(); }, shareView,
   toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam, setView, getView: () => view,
   LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); },
-  stampCount: () => (lifeData?.stamps || []).length,
+  stampCount: () => (lifeData?.stamps || []).length, onOpen: () => camUI?.close(),
   bugbook: () => lifeData?.bugbook || {},
   bugs: () => Object.keys(SPECIES).filter(k => SPECIES[k].cat === 'bug').map(name => { const s = SPECIES[name], isl = TRIP_ISLES.find(i => i.id === s.isle);
     return { name, glow: s.glow, fact: s.fact, img: STICKER[name] ? `${import.meta.env.BASE_URL}stickers/${STICKER[name]}.png` : null, emoji: BUG_EMOJI[name] || '🐛',
       where: isl ? `Lives on ${isl.name}${s.home ? ', and visits her garden on summer nights' : ''}.` : s.s ? `In her garden in ${s.s.map(i => ['spring', 'summer', 'autumn', 'winter'][i]).join(' and ')}.` : 'Around her island all year.' }; }),
   status: () => ({ time: now ? clockText(now.hour) : '--:--', day: now ? `Day ${now.day}` : '', weather: WEATHER_ICONS[qs.get('weather') || now?.weather] || '' }),
 });
+// walking about yourself, at her height (walk.js), from the camera button beside the phone
+var walk = createWalk({ camera, controls, scene, renderer, keys, town, sound, nena, onChange: on => { if (on && freeCam) $('cam').click(); $('back-nena').hidden = !on && !freeCam; if (on) $('back-nena').hidden = true; } });
+var camUI = initCamera({ toggleWalk: () => walk.toggle(), isWalking: () => walk.on, toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam,
+  setView, getView: () => view, LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); }, shareView,
+  onOpen: () => phone.close(false) });
 new MutationObserver(() => phone.badge(!$('chat-dot').hidden)).observe($('chat-dot'), { attributes: true, attributeFilter: ['hidden'] });
