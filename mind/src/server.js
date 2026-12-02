@@ -24,6 +24,7 @@ const { Outbox } = await import('../../shared/outbox.js');
 const { HANDS, connected } = await import('./hands.js');
 const { Brain } = await import('./brain.js');
 const { provider, usage } = await import('./models.js');
+const { openVault } = await import('./vault.js');
 
 const PORT = Number(process.env.PORT || 8787);
 const DAY_SECONDS = Number(process.env.DAY_SECONDS || 43200);
@@ -31,6 +32,9 @@ const DATA_DIR = path.resolve(here, '..', process.env.DATA_DIR || './data');
 
 // first boot on a fresh volume: copy in her starting character sheet
 fs.mkdirSync(DATA_DIR, { recursive: true });
+// on hosts that forget their disk, bring her files back from the database first (see vault.js)
+const vault = await openVault(DATA_DIR).catch(e => { console.error('[vault] could not open the database, using the disk only:', e.message); return { on: false, push: async () => 0, restore: async () => 0 }; });
+if (vault.on) console.log(`[vault] restored ${await vault.restore()} files from the database`);
 const seed = path.join(here, '..', 'data', 'character.md');
 if (!fs.existsSync(path.join(DATA_DIR, 'character.md')) && fs.existsSync(seed)) fs.copyFileSync(seed, path.join(DATA_DIR, 'character.md'));
 const memory = new Memory(DATA_DIR);
@@ -77,7 +81,13 @@ setInterval(() => broadcast({ type: 'now', now: now() }), 200);
 setInterval(() => log.sample(world.view(), world.activity?.place), 2000);   // the world diary notes each hour
 const save = () => { memory.writeJson('state.json', world.snapshot()); memory.writeJson('feed.json', feed); memory.writeJson('chat.json', chat); life.store.save(life.s); log.flush(); };
 setInterval(save, 30000);
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { save(); process.exit(0); });
+const keep = () => vault.push().then(n => n && console.log(`[vault] saved ${n} files`)).catch(e => console.error('[vault]', e.message));
+if (vault.on) setInterval(() => { save(); keep(); }, Number(process.env.VAULT_MINUTES || 15) * 60000);
+let stopping = false;
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => {   // a restart or redeploy: save everything first
+  if (stopping) return; stopping = true; save();
+  if (vault.on) await Promise.race([keep(), new Promise(r => setTimeout(r, 20000))]);
+  process.exit(0); });
 
 // ---- http ----------------------------------------------------------------
 const lastPost = new Map();

@@ -2,6 +2,12 @@
   "name": "nena-mind",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node src/server.js", "dev": "node --watch src/server.js" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "ws": "^8.18.0"
+  }
 }

@@ -71,7 +71,11 @@ export class Brain {
       const unread = this.memory.unread();
       const options = w.options(unread.length);
       const mood = w.mood();
-      let choice = await this.#askModel(options, mood, unread.length);
+      // the model thinks about her day at most once every NENA_THINK_SECONDS (default 240): free plans count every call,
+      // and between thoughts her own habits (the scripted chooser) carry her along just as they do with no model at all
+      const gap = Number(process.env.NENA_THINK_SECONDS ?? 240) * 1000, think = Date.now() >= (this.nextThink || 0) || unread.length > 0;
+      let choice = think ? await this.#askModel(options, mood, unread.length) : null;
+      if (think && provider().kind !== 'none') this.nextThink = Date.now() + gap;
       let source = 'model';
       // rules, not the model, have the last word: must be on offer, and no third repeat in a row
       const offered = c => c && options.some(o => o.action === c.action);

@@ -1,0 +1,37 @@
+# Nena's mind on Render (free plan). In Render: New > Blueprint, pick this repo, then fill in the secret values it asks for.
+# Full steps: HOSTING.md
+services:
+  - type: web
+    name: nena-mind
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --prefix mind
+    startCommand: node mind/src/server.js
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DAY_SECONDS
+        value: "43200"
+      # Neon Postgres (from Vercel Storage > Neon): her files are kept here, because Render's free disk is wiped on every restart
+      - key: DATABASE_URL
+        sync: false
+      # how often her files are copied to Neon (minutes); spaced out so the free database can sleep in between
+      - key: VAULT_MINUTES
+        value: "15"
+      # Vercel AI Gateway: an OpenAI-style endpoint, paid from the free monthly credit
+      - key: OPENAI_BASE_URL
+        value: https://ai-gateway.vercel.sh/v1
+      - key: OPENAI_API_KEY
+        sync: false
+      # a model from the Gateway's free tier list (provider/model, e.g. what the dashboard shows)
+      - key: NENA_MODEL
+        sync: false
+      # the model thinks about her day at most this often (seconds); her habits fill the gaps
+      - key: NENA_THINK_SECONDS
+        value: "240"
+      # your key for leaving feedback and approving her outbox on /world.html (Render makes one; copy it from the dashboard)
+      - key: CREATOR_KEY
+        generateValue: true
