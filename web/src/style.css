@@ -482,7 +482,7 @@ body.calm .bb-st img { animation: none; }
 #campop .ph-row.on small { color: #fff; }
 body.calm #campop { animation: none; }
 body.charting #cam-btn, body.charting #campop { visibility: hidden; }
-#walkhelp { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; background: rgba(255, 250, 240, .94); border: 3px solid var(--line); border-radius: 999px; box-shadow: 0 3px 0 var(--line); font-size: 13px; font-weight: 800; max-width: calc(100vw - 230px); }
+#walkhelp { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: max-content; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; background: rgba(255, 250, 240, .94); border: 3px solid var(--line); border-radius: 999px; box-shadow: 0 3px 0 var(--line); font-size: 13px; font-weight: 800; max-width: calc(100vw - 40px); }
 #walkhelp button { flex: none; padding: 5px 12px; background: var(--orange-fill); color: #fff; border: 2.5px solid var(--line); border-radius: 999px; font-weight: 900; font-size: 13px; }
 body.walking::after { content: ''; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 1.5px rgba(29, 37, 69, .6); pointer-events: none; z-index: 3; }
 body.walking #status, body.walking #back-nena { display: none !important; }
@@ -493,3 +493,6 @@ body.walking #status, body.walking #back-nena { display: none !important; }
   #campop { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom)); width: min(330px, calc(100vw - 20px)); animation: none; }
   #walkhelp { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: calc(100vw - 20px); font-size: 12px; white-space: nowrap; }
 }
+#walkhelp b { padding: 4px 11px; background: #ffd93b; border: 2.5px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 900; cursor: pointer; animation: ph-up .25s; }
+#walkhelp b[hidden] { display: none; }
+#walkhelp .jump { position: fixed; right: 20px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 72px; height: 72px; border-radius: 50%; padding: 0; font-size: 15px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--line); }

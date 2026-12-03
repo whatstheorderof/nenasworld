@@ -4,23 +4,28 @@
 // You can't walk through walls, trees or Nena, up anything too steep, into the lagoon, or off the edge.
 import * as THREE from 'three';
 
-const EYE = 1.3;           // her eyes are a little below the top of her head
+const EYE = 1.9;           // eye to eye with her: her eyes are 1.9 m up when she's standing
+const GRAVITY = 14, JUMP = 4.6, CLIMB = 1.7;
 const WALK = 2.6, RUN = 5.2;   // metres a second
 const STRIDE = 0.62;       // a footstep every this many metres
 const RADIUS = 0.4;       // how close you can get to things
 
 export function createWalk({ camera, controls, scene, renderer, keys, town, sound, nena, onChange }) {
-  let near0 = 0.1, on = false, yaw = 0, pitch = 0, bob = 0, stepAt = 0, foot = 0, solid = [], lockLook = false;
+  let ready = false, vy = 0, air = false, climbing = null, soft = [], softTick = 0, hint = '', near0 = 0.1, on = false, yaw = 0, pitch = 0, bob = 0, stepAt = 0, foot = 0, solid = [], lockLook = false;
   const pos = new THREE.Vector3(), ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), stick = { x: 0, y: 0, id: null, look: null };
   const canvas = renderer.domElement;
 
   // ---- what you can stand on and bump into: her island's solid things (not water, glass, glows or grass) ----
+  let gathered = false;
   function gather() {
-    solid = []; scene.updateMatrixWorld(true);
+    if (gathered) return; gathered = true;   // the home island doesn't change, so this is done once
+    solid = []; soft = []; scene.updateMatrixWorld(true);
     const near = new THREE.Vector3();
     scene.traverse(o => {
+      if ((o.isSprite || (o.isMesh && o.material?.transparent)) && !(nena.root && isInside(o, nena.root))) { soft.push(o); return; }   // see-through things: hidden when right in your face
       if (!o.isMesh || o.isInstancedMesh || !o.visible || o.material?.transparent || o.isSkinnedMesh) return;
       if (nena.root && isInside(o, nena.root)) return;
+      for (let a = o; a; a = a.parent) if (a.userData.noWalk) return;   // things that move about (the balloon) aren't ground
       o.geometry.computeBoundingSphere?.(); const bs = o.geometry.boundingSphere; if (!bs) return;
       near.copy(bs.center).applyMatrix4(o.matrixWorld);
       if (near.length() < 140 && bs.radius * o.matrixWorld.getMaxScaleOnAxis() < 400) solid.push(o);
@@ -51,18 +56,24 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
   }
 
   function start() {
-    if (on) return; gather();
-    // begin a few steps behind her, looking the way she's looking
-    const n = nena.root.position, h = nena.root.rotation.y;
-    let x = n.x - Math.sin(h) * 2.4, z = n.z - Math.cos(h) * 2.4, g = ground(x, z, n.y + 2);
-    if (!g) { x = n.x + 1.2; z = n.z; g = ground(x, z, n.y + 2); }
-    pos.set(x, g ? g.y : n.y, z); yaw = h; pitch = -0.05;
+    if (on) return;
+    on = true; ready = false; vy = 0; air = false; climbing = null;
+    controls.enabled = false; document.body.classList.add('walking'); onChange?.(true); help(true); pad(true);
+    setTimeout(begin, 0);   // the heavy look-around happens after the click has been answered, so the page stays snappy
+  }
+  function begin() {
+    if (!on) return; gather(); ladders = town.town.userData.ladders?.() || [];
+    // begin a few steps from her, facing her: in front of her if there's room, otherwise wherever there is
+    const n = nena.root.position, h = nena.root.rotation.y; let x = n.x, z = n.z, g = null;
+    for (const a of [0, 0.6, -0.6, 1.3, -1.3, Math.PI]) { const tx = n.x + Math.sin(h + a) * 3, tz = n.z + Math.cos(h + a) * 3, tg = ground(tx, tz, n.y + 2);
+      if (tg && Math.abs(tg.y - n.y) < 0.6) { x = tx; z = tz; g = tg; break; } }
+    pos.set(x, g ? g.y : n.y, z); yaw = Math.atan2(n.x - x, n.z - z); pitch = 0;
     near0 = camera.near; camera.near = 0.25; camera.updateProjectionMatrix();   // close up to things without seeing through them
-    on = true; controls.enabled = false; document.body.classList.add('walking'); onChange?.(true);
-    help(true); pad(true);
+    ready = true;
   }
   function stop() {
-    if (!on) return; on = false; controls.enabled = true; camera.near = near0; camera.updateProjectionMatrix(); document.body.classList.remove('walking');
+    if (!on) return; on = false; controls.enabled = true; if (ready) { camera.near = near0; camera.updateProjectionMatrix(); } ready = false;
+    for (const o of soft) if (o.userData.walkHid) { o.visible = true; o.userData.walkHid = false; } document.body.classList.remove('walking');
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     // hand back to the orbit camera, looking where you were looking
     const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -76,7 +87,10 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
   addEventListener('mousemove', e => { if (!on) return; if (document.pointerLockElement === canvas) look(e.movementX, e.movementY); else if (lockLook) look(e.movementX, e.movementY, 0.005); });
   canvas.addEventListener('mousedown', e => { if (on && document.pointerLockElement !== canvas) lockLook = true; });
   addEventListener('mouseup', () => { lockLook = false; });
-  addEventListener('keydown', e => { if (on && e.key === 'Escape' && document.pointerLockElement !== canvas) { e.stopPropagation(); stop(); } }, true);
+  addEventListener('keydown', e => { if (!on) return;
+    if (e.key === 'Escape' && document.pointerLockElement !== canvas) { e.stopPropagation(); stop(); }
+    if (e.key === ' ' && !/INPUT|TEXTAREA|BUTTON/.test(document.activeElement?.tagName)) { e.preventDefault(); jump(); } }, true);
+  function jump() { if (ready && !air && !climbing) { vy = JUMP; air = true; } }
   // phone: the left stick walks, a drag anywhere else looks
   canvas.addEventListener('touchstart', e => { if (!on) return; for (const t of e.changedTouches) if (stick.look == null && t.clientX > innerWidth * 0.35) stick.look = { id: t.identifier, x: t.clientX, y: t.clientY }; }, { passive: true });
   canvas.addEventListener('touchmove', e => { if (!on || !stick.look) return; for (const t of e.changedTouches) if (t.identifier === stick.look.id) { look(t.clientX - stick.look.x, t.clientY - stick.look.y, 0.006); stick.look.x = t.clientX; stick.look.y = t.clientY; } }, { passive: true });
@@ -99,42 +113,81 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
     if (!show) { helpEl?.remove(); helpEl = null; return; }
     helpEl = document.createElement('div'); helpEl.id = 'walkhelp';
     const touch = matchMedia('(pointer: coarse)').matches;
-    helpEl.innerHTML = `<span>${touch ? 'Stick to walk · drag to look' : 'WASD to walk (arrows turn) · Shift to hurry · click, then move the mouse to look'}</span><button type="button">Stop walking</button>`;
-    helpEl.querySelector('button').onclick = stop; document.body.append(helpEl);
+    helpEl.innerHTML = `<span>${touch ? 'Stick to walk · drag to look · tap Jump' : 'WASD to walk · Space to jump · Shift to hurry · click to look with the mouse'}</span><b hidden></b>${touch ? '<button type="button" class="jump">Jump</button>' : ''}<button type="button" class="stopw">Stop walking</button>`;
+    helpEl.querySelector('.stopw').onclick = stop; helpEl.querySelector('.jump')?.addEventListener('click', jump); hint = '';
+    helpEl.querySelector('b').addEventListener('click', () => hintFn?.());
+    document.body.append(helpEl);
   }
 
   // ---- each frame ----
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(), dir = new THREE.Vector3();
+  // a ladder you're touching: inside its box (grown a little), between its foot and its top
+  let ladders = [];
+  const onLadder = () => ladders.find(L => pos.x > L.box.min.x - 0.55 && pos.x < L.box.max.x + 0.55 && pos.z > L.box.min.z - 0.55 && pos.z < L.box.max.z + 0.55 && pos.y > L.box.min.y - 0.3 && pos.y < L.box.max.y - 0.15);
   function update(dt) {
     if (!on) return;
+    if (!ready) { camera.rotation.set(pitch, yaw + Math.PI, 0, 'YXZ'); return; }
+    dt = Math.min(dt, 0.05);
     fwd.set(Math.sin(yaw), 0, Math.cos(yaw)); right.set(-fwd.z, 0, fwd.x);
     mv.set(0, 0, 0);
-    if (keys.has('w') || keys.has('arrowup')) mv.add(fwd); if (keys.has('s') || keys.has('arrowdown')) mv.sub(fwd);
+    const ahead = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (stick.y || 0);
+    if (ahead) mv.addScaledVector(fwd, ahead);
     if (keys.has('d')) mv.add(right); if (keys.has('a')) mv.sub(right);
     if (keys.has('arrowright')) yaw -= dt * 2; if (keys.has('arrowleft')) yaw += dt * 2;   // arrows turn, like walking about with a pad
-    if (stick.x || stick.y) mv.addScaledVector(right, stick.x).addScaledVector(fwd, -stick.y);
+    if (stick.x) mv.addScaledVector(right, stick.x);
+    // ladders: walk into one to climb, back off to go down; at the top you step off onto whatever's there
+    const L = onLadder();
+    if (L && (ahead || climbing)) {
+      climbing = L; air = false; vy = 0;
+      pos.y += CLIMB * dt * Math.sign(ahead || 0);
+      bob += Math.abs(ahead) * dt * 5; stepAt += Math.abs(ahead) * dt * CLIMB;
+      if (stepAt >= 0.45) { stepAt = 0; foot ^= 1; sound.step?.('wood', foot, false); }
+      if (pos.y >= L.box.max.y - 0.25) {   // the top: off onto the platform, past the ladder
+        const c = L.box.getCenter(new THREE.Vector3()), out = new THREE.Vector3(c.x - L.foot.x, 0, c.z - L.foot.z).normalize();
+        const tx = c.x + out.x * 0.9, tz = c.z + out.z * 0.9, g = ground(tx, tz, L.box.max.y + 0.5);
+        if (g) { pos.set(tx, g.y, tz); climbing = null; }
+      } else if (pos.y <= L.box.min.y + 0.02 && ahead < 0) { climbing = null; }
+      else if (!ahead) { /* hold on */ }
+      if (climbing) { place(true); return; }
+    } else climbing = null;
     const moving = mv.lengthSq() > 0.01;
     if (moving) {
-      const speed = (keys.has('shift') ? RUN : WALK) * Math.min(1, mv.length()); mv.normalize();
+      const speed = (keys.has('shift') ? RUN : WALK) * Math.min(1, mv.length()) * (air ? 0.85 : 1); mv.normalize();
       const dist = speed * dt; let moved = 0;
       // try straight on, then slide along whatever's in the way
       for (const d of [mv.clone(), new THREE.Vector3(mv.x, 0, 0), new THREE.Vector3(0, 0, mv.z)]) {
         if (d.lengthSq() < 1e-4) continue; dir.copy(d).normalize(); const step = dist * d.length();
         if (blocked(pos, dir, step)) continue;
         const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step, g = ground(nx, nz, pos.y);
-        if (!g || g.y - pos.y > 0.55 || pos.y - g.y > 1.4) continue;   // too steep, a drop, or off the edge
-        const L = town.town.userData.lagoon; if (L && L.inLagoon(nx, nz) && g.y < L.surf + 0.05) continue;   // the lagoon
-        pos.set(nx, pos.y + (g.y - pos.y) * Math.min(1, dt * 14), nz); moved = step; footHit = g.hit; break;
+        if (!g || g.y - pos.y > (air ? 0.7 : Math.max(0.38, step * 1.1)) || (!air && pos.y - g.y > 1.4)) continue;   // a step up (or a slope no steeper than 45°), a drop, or off the edge
+        const W = town.town.userData.lagoon; if (W && W.inLagoon(nx, nz) && g.y < W.surf + 0.05) continue;   // the lagoon
+        pos.x = nx; pos.z = nz; if (!air) { if (g.y >= pos.y - 0.25) pos.y += (g.y - pos.y) * Math.min(1, dt * 16); else { air = true; vy = 0; } }
+        moved = step; footHit = g.hit; break;
       }
-      if (moved) {
+      if (moved && !air) {
         bob += moved / STRIDE * Math.PI; stepAt += moved;
         if (stepAt >= STRIDE) { stepAt -= STRIDE; foot ^= 1; sound.step?.(surface(footHit), foot, keys.has('shift')); }
       }
-    } else { const g = ground(pos.x, pos.z, pos.y); if (g) pos.y += (g.y - pos.y) * Math.min(1, dt * 10); }
-    const b = Math.sin(bob) * (moving ? 0.035 : 0), sway = Math.cos(bob * 0.5) * (moving ? 0.012 : 0);
+    }
+    // jumping and falling
+    const g = ground(pos.x, pos.z, pos.y + (air ? 0.3 : 0.3));
+    if (air) { vy -= GRAVITY * dt; pos.y += vy * dt;
+      if (g && pos.y <= g.y && vy <= 0) { pos.y = g.y; air = false; vy = 0; sound.step?.(surface(g.hit), foot ^= 1, true); stepAt = 0; } }
+    else if (g) { if (g.y < pos.y - 0.25) { air = true; vy = 0; } else pos.y += (g.y - pos.y) * Math.min(1, dt * 12); }
+    place(moving && !air);
+    // see-through things right in front of your eyes (glows, smoke, labels) step aside
+    if (++softTick % 6 === 0) for (const o of soft) { if (!o.parent) continue; o.getWorldPosition(v3); const close = v3.distanceTo(camera.position) < 1.8;
+      if (close && o.visible) { o.visible = false; o.userData.walkHid = true; } else if (!close && o.userData.walkHid) { o.visible = true; o.userData.walkHid = false; } }
+  }
+  const v3 = new THREE.Vector3();
+  function place(walking) {
+    const b = Math.sin(bob) * (walking ? 0.035 : 0), sway = Math.cos(bob * 0.5) * (walking ? 0.012 : 0);
     camera.position.set(pos.x + right.x * sway, pos.y + EYE + Math.abs(b), pos.z + right.z * sway);
     camera.rotation.set(pitch, yaw + Math.PI, 0, 'YXZ');
   }
+  // the hint line: what you can do right here (say hello to Nena, climb)
+  let hintFn = null;
+  function setHint(t, fn) { hintFn = fn; if (t === hint || !helpEl) return; hint = t; const h = helpEl.querySelector('b'); h.textContent = t; h.hidden = !t; }
   let footHit = null;
-  return { start, stop, update, get on() { return on; }, toggle() { on ? stop() : start(); } };
+  return { start, stop, update, setHint, get on() { return on; }, get where() { return on && ready ? pos : null; }, face(x, z) { yaw = Math.atan2(x - pos.x, z - pos.z); pitch = 0; }, toggle() { on ? stop() : start(); } };
 }

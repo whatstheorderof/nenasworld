@@ -787,7 +787,7 @@ let downAt = null;
 canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6 && clickableAt(e) === 'board') show('board'); downAt = null; });
 let hoverT = 0;
-canvas.addEventListener('pointermove', e => { if (performance.now() - hoverT < 80) return; hoverT = performance.now(); canvas.style.cursor = clickableAt(e) || isleAt(e) ? 'pointer' : ''; });
+canvas.addEventListener('pointermove', e => { if (walk?.on || performance.now() - hoverT < 80) return; hoverT = performance.now(); canvas.style.cursor = clickableAt(e) || isleAt(e) ? 'pointer' : ''; });
 
 // ---- the other islands: tap one to see what it is ----------------------------------------
 const ISLES_INFO = [
@@ -812,9 +812,11 @@ function showIsle(I, e) {
   card.querySelector('.x').onclick = () => { card.hidden = true; };
   card.querySelector('.map').onclick = () => { card.hidden = true; openChart(chartInfo({ focus: { x: I.x, z: I.z } })); };
 }
-canvas.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; if (clickableAt(e)) return;
+const homeBall = new THREE.Sphere(new THREE.Vector3(0, -6, 0), WORLD.radius + 4), homeHit = new THREE.Vector3();
+canvas.addEventListener('pointerup', e => { if (walk?.on || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; if (clickableAt(e)) return;
   const I = isleAt(e), card = $('isle-card');
-  if (I) { const near = pickRay.intersectObject(town.town, true)[0]; if (!near || near.distance > I.t - I.r) { showIsle(I, e); return; } }   // her island in front wins
+  // her island in front wins (a quick test against a ball round it: testing every part of the town took long enough to make the page stutter)
+  if (I) { const near = pickRay.ray.intersectSphere(homeBall, homeHit); if (!near || pickRay.ray.origin.distanceTo(homeHit) > I.t - I.r) { showIsle(I, e); return; } }
   if (card) card.hidden = true; }, true);
 
 // ---- visitors: your gull ----------------------------------------------------------------
@@ -893,7 +895,8 @@ function talkers(pos) {
   const thought = qs.get('think') || now?.thought, says = qs.get('say') || now?.say;   // ?say= / ?think= preview a bubble
   if (thought && thought !== lastThought) { lastThought = thought; thoughtUntil = qs.has('think') ? Infinity : t + 9000; }
   const nenaAt = new THREE.Vector3(pos.x, pos.y + 2.5, pos.z);
-  if (says) list.push({ key: 'nena', name: 'Nena', text: says, kind: 'say', pos: nenaAt, color: '#c74f12', main: true });
+  if (localSay && t < localSay.until) list.push({ key: 'nena', name: 'Nena', text: localSay.text, kind: 'say', pos: nenaAt, color: '#c74f12', main: true });
+  else if (says) list.push({ key: 'nena', name: 'Nena', text: says, kind: 'say', pos: nenaAt, color: '#c74f12', main: true });
   else if (t < thoughtUntil && lastThought) list.push({ key: 'nena', name: 'Nena', text: lastThought, kind: 'think', pos: nenaAt, color: '#c74f12', main: true });
   list.push(...dyn.talkers());
   // the neighbours say something when she is close, and think to themselves now and then
@@ -951,7 +954,18 @@ function placeBubbles(list) {
 // ---- frame loop ----------------------------------------------------------------
 const clock = new THREE.Clock(), bubble = $('bubble'), head = new THREE.Vector3();
 let swimT = 0, heading = 0, elapsed = 0, lastSay = null, talkUntil = 0;
-let chopT = null, chopping = null, voyS = null, voyRun = null;   // the woodlot tree she is chopping, and how far she got
+let chopT = null, chopping = null, voyS = null, voyRun = null;
+// meeting you in first person: what she says (shown only here, in your bubble), and how she reacts
+let meet = null, localSay = null;
+const nenaSays = text => { localSay = { text, until: Date.now() + 6000, talk: elapsed + Math.min(2.5, 0.6 + text.length * 0.04) }; };
+const greeting = () => { const h = now?.hour ?? 12;
+  return pickOf(h >= 21 || h < 6 ? ["Oh! You're up late too.", 'Hello! Look at all the stars.', 'Shh, everyone is asleep. Hello though!']
+    : h < 10 ? ['Good morning! You made me jump.', 'Oh, hello! Did you sleep well?', 'Morning! I was just getting started.']
+    : ['Oh! Hello there.', "Hello! You're just my height.", 'Hi! I wondered who that was.', 'Oh, a visitor! Hello!']); };
+const HELLOS = ['Hello again!', 'I like having company.', 'Do you want to see the pond?', 'Shall we look for bugs later?', 'Watch this!', "You can stay as long as you like.", 'Mind the lagoon, it is cold.', 'Have you been up the lookout? There is a ladder.'];
+function hello() { if (!meet) return; meet.emote = pickOf(['heart', 'exclaim', 'heart']); meet.pop = elapsed + 2.2; meet.hop = elapsed + 0.7;
+  const doing = now?.activity?.phase === 'doing' && now.activity.label; nenaSays(doing && Math.random() < 0.3 ? `I'm ${doing}. Come and watch!` : pickOf(HELLOS)); sound.pop?.(); }
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e' && walk?.on && meet && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) hello(); });   // the woodlot tree she is chopping, and how far she got
 function frame() {
   const dt = Math.min(0.1, clock.getDelta()); elapsed += dt;
   const act = now?.activity || { phase: 'idle', action: 'idle', anim: 'stand' };
@@ -982,6 +996,14 @@ function frame() {
   else if (doing && ['read', 'sit', 'lie'].includes(act.anim) || (doing && act.place === 'beach' && act.anim !== 'fish')) heading = Math.atan2(-target.x, -target.z);   // back to the wall / the sea
   else if (doing && act.anim === 'fish') heading = act.place === 'river' ? 0 : Math.atan2(target.x, target.z);                                                       // facing the water
   else if (now) heading = now.heading;
+  // you, walking about in first person: when you come close she notices you, turns to you and says hello
+  { const me = walk?.where;
+    if (me && !voy && !(doing && act.anim === 'inside')) { const dx = me.x - pos.x, dz = me.z - pos.z, d = Math.hypot(dx, dz);
+      if (d < 4.2 && Math.abs(me.y - pos.y) < 2.5) { if (!meet) { meet = { at: elapsed, emote: 'heart', pop: elapsed + 2.5, hop: elapsed + 0.6 }; nenaSays(greeting()); }
+        meet.dx = dx; meet.dz = dz; meet.dy = me.y - pos.y; if (act.phase !== 'walking') heading = Math.atan2(dx, dz); }
+      else if (meet && d > 6.5) meet = null;
+      walk.setHint(meet ? (matchMedia('(pointer: coarse)').matches ? 'Tap to say hello' : 'Press E to say hello') : '', meet ? hello : null); }
+    else meet = null; }
   if (qs.has('face')) heading = Number(qs.get('face'));   // preview: which way she faces
   pos.lerp(goal, act.phase === 'walking' && vel.lengthSq() > 0 ? 1 - Math.exp(-dt * 14) : k);   // on the move: follow closely; settling: ease in
   let dh = heading - nena.root.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -989,7 +1011,12 @@ function frame() {
   // her face: mood, weather, what she's doing and what just happened
   if (now?.say !== lastSay) { lastSay = now?.say; if (lastSay) talkUntil = elapsed + Math.min(2.5, 0.6 + lastSay.length * 0.04); }
   const f = feelings.compute(now && { ...now, weather: qs.get('weather') || now.weather }, elapsed, qs.get('feel') || window.__world?.feel);
-  f.talk = elapsed < talkUntil; nena.setFeeling(f);
+  f.talk = elapsed < talkUntil || elapsed < (localSay?.talk ?? 0);
+  if (meet) {   // looking at you: eyes follow you round, a smile, and a little hop when you say hello
+    let rel = Math.atan2(meet.dx, meet.dz) - nena.root.rotation.y; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    f.lookX = Math.max(-1, Math.min(1, Math.sin(rel) * 1.4)); f.lookY = Math.max(-0.6, Math.min(0.6, meet.dy * 0.3));
+    f.happy = Math.max(f.happy || 0, 0.7); if (elapsed < meet.pop) f.emote = meet.emote; if (elapsed < meet.hop) f.bounce = 1; }
+  nena.setFeeling(f);
   const tool = nena.animate(dt, voy ? voy.act : act);
   // chopping: each blow shakes the tree; when she finishes, the tree comes down, away from her
   if (doing && act.anim === 'chop' && chopT) { if (tool?.hit) town.woodlot.hit(chopT); chopping = { t: chopT, p: act.progress ?? 0 }; }
@@ -1074,7 +1101,8 @@ function frame() {
   requestAnimationFrame(frame);
 }
 frame();
-window.__world = { qs, wild, front, wx, balloon, bugs, guide: showGuide, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
+balloon.userData.noWalk = true;
+window.__world = { qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, guide: showGuide, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
 
 // Phone tab row scrolls sideways: fade the right edge until you reach the end, so it's clear there's more
 { const nav = document.getElementById('nav');

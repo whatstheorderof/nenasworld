@@ -10,7 +10,7 @@ import { waterMaterial } from './water.js';
 import { buildRim, buildPromenade } from './rim.js';
 import { buildRoots, tickRoots } from './roots.js';
 import { makeTree, makeBush, setTreeSeason, tickTrees } from './trees.js';
-import { whenKit, kitModel, kitParts, kitGeometry, kitBuilding } from './kit.js';
+import { whenKit, kitModel, kitParts, kitGeometry, kitBuilding, kitBoxes } from './kit.js';
 import { HOUSE_LOOKS, FLAGS } from '../../shared/data.js';
 
 const P = {
@@ -544,7 +544,12 @@ export function buildTown() {
     const scope = mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.3, 6), flat(0x2f7f9a), 0, 5.3, 0.6, g); scope.rotation.x = -1.0;
     box(0.5, 0.5, 0.5, glow(0x9cf6ff), 0, 6.1, -1.2, g);
     box(0.12, 1.5, 0.12, P.woodDark, 0, 5.3, -1.2, g);
-    building(g, 'Lookout', {}, null, [0, 0], {}, 'none'); }
+    building(g, 'Lookout', {}, null, [0, 0], {}, 'none', b => {
+      // its ladder, for walking about in first person: a box round the rungs and sides, and which side you climb from
+      const parts = kitBoxes('Lookout', /^LO_(Rung|LadderSide)/); if (!parts.length) return;
+      const local = parts.reduce((u, x) => u.union(x), new THREE.Box3());
+      town.userData.ladders = () => { b.group.updateWorldMatrix(true, false); const box = local.clone().applyMatrix4(b.group.matrixWorld), c = box.getCenter(new THREE.Vector3()), t = g.getWorldPosition(new THREE.Vector3());
+        const out = new THREE.Vector3(c.x - t.x, 0, c.z - t.z).normalize(); return [{ box, foot: c.clone().addScaledVector(out, 1) }]; }; }); }
 
   // ---- igloo and snowman -----------------------------------------------------
   { const g = at('igloo');
