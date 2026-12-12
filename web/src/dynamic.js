@@ -205,7 +205,7 @@ export function buildDynamic(scene) {
       else if (n.anim === 'peck') { b.rotation.x = Math.max(0, Math.sin(ph * 3)) * 0.4; }
       else if (n.anim === 'lie') { b.rotation.z = 1.2; b.position.y = 0.25; }
       else b.position.y = Math.sin(ph * 2) * 0.01;
-      if (b.userData.parts) { if (n.moving) { b.rotation.z *= 0.3; b.position.y *= 0.5; } if (n.anim === 'lie' && !n.moving) { b.rotation.z = 0.35; b.position.y = 0; }   // already lying down: just a lazy roll moveParts(b, ph, n.moving ? (n.anim === 'jog' ? 'jog' : 'walk') : n.anim === 'lie' ? 'lie' : n.anim || 'idle'); }   // the new models walk on their legs, so they rock less
+      if (b.userData.parts) { if (n.moving) { b.rotation.z *= 0.3; b.position.y *= 0.5; } if (n.anim === 'lie' && !n.moving) { b.rotation.z = 0.35; b.position.y = 0; } moveParts(b, ph, n.moving ? (n.anim === 'jog' ? 'jog' : 'walk') : n.anim === 'lie' ? 'lie' : n.anim || 'idle'); }   // the new models walk on their legs, so they rock less (and lie down already, so just a lazy roll)
       let tag = m.getObjectByName('label'); if (tag) tag.visible = display.labels; const want = n.doing ? `${n.name}: ${n.doing}` : n.name;
       if (!tag || tag.userData.text !== want) { if (tag) m.remove(tag); tag = label(want, 2.2); tag.userData.text = want; tag.visible = display.labels; m.add(tag); }
     }
