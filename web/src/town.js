@@ -190,7 +190,7 @@ export function buildTown() {
     mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.8, 5), flat(P.woodDark), 0, 0.4, 0, g);
     [[1.25, 1.5, 1.3], [0.95, 1.3, 2.2], [0.62, 1.1, 3.0]].forEach(([r, h, y], i) => mesh(new THREE.ConeGeometry(r, h, 6), flat(i % 2 ? P.pineDark : P.pine), 0, y, 0, g));
     mesh(new THREE.ConeGeometry(0.3, 0.45, 6), flat(P.snow), 0, 3.5, 0, g);
-    whenKit(() => { const m = kitModel('Pine'); if (m) { g.clear(); m.rotation.y = x * 7.1; g.add(m); } });
+    whenKit(() => { const m = kitModel('Pine'); if (m) { g.clear(); m.rotation.y = x * 7.1; m.scale.set(1.3, 1.55, 1.3); g.add(m); } });
   }
 
   // ---- her house ---------------------------------------------------------

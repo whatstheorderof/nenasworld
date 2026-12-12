@@ -60,6 +60,7 @@ export function makeTree(stage = 2, kind = 'oak') {
   whenKit(() => {
     const b = kitBuilding(name, mats[kind] || mats.oak); if (!b) return;
     while (g.children.length) g.remove(g.children[0]);
+    b.group.scale.set(1.3, 1.5, 1.3);   // grown-up trees tower over Nena and the lamps
     g.add(b.group); const t = { parts: b.parts, g }; g.userData.t = t; all.add(t); apply(t);
   });
   return g;
