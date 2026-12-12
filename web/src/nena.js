@@ -10,7 +10,7 @@ const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatSh
 const C = { coat: 0x232a4d, belly: 0xfdfaf2, beak: 0xffa62b, feet: 0xff8a1f, scarf: 0x2fc6b3, eye: 0xffffff, pupil: 0x141833, cheek: 0xff9aa8 };
 
 // Her little round robot. She stands on it for longer trips.
-export function buildRobot() {
+export function buildRobot(glow = 0x9cf6ff) {
   const g = new THREE.Group();
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.82, 0.2, 14), mat(0x3b4252)); disc.position.y = 0.14; g.add(disc);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.04, 14), mat(0x5b657a)); top.position.y = 0.26; g.add(top);
@@ -19,7 +19,7 @@ export function buildRobot() {
   const brush = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.06), mat(0xffd93b)); brush.position.set(0.55, 0.04, 0.5); g.add(brush);
   g.userData.brush = brush;
   // the pastel Blender robot replaces this one; its brush stays its own part so it still spins
-  whenKit(() => { const m = kitParts('Robot', { glow_robot: new THREE.MeshBasicMaterial({ color: 0x9cf6ff }) }); if (!m) return; g.clear(); g.add(m); g.userData.brush = m.getObjectByName('LiveBrush') || brush; });
+  whenKit(() => { const m = kitParts('Robot', { glow_robot: new THREE.MeshBasicMaterial({ color: glow }) }); if (!m) return; g.clear(); g.add(m); g.userData.brush = m.getObjectByName('LiveBrush') || brush; });
   return g;
 }
 

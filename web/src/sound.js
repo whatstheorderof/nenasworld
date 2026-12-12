@@ -109,6 +109,11 @@ export const sound = {
   stamp() { if (!ctx || !enabled) return; const t = ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.09, 0.5, 'triangle', 0.12)); },
   blip() { if (!ctx || !enabled) return; const t = ctx.currentTime; tone(880, t, 0.12, 'sine', 0.08, 1320); },
   step(kind, foot, run) { if (ctx && enabled) step(kind, foot, run); },
+  // your robot's motor: a soft electric hum that rises with speed (level 0 = off)
+  hum(level, speed = 0) { if (!ctx) return; if (!this._hum) { const o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o2.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 520; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start(); this._hum = { o, o2, g }; }
+    const t = ctx.currentTime, H = this._hum, v = enabled ? level : 0;
+    H.g.gain.setTargetAtTime(v * (0.018 + speed * 0.004), t, 0.08); H.o.frequency.setTargetAtTime(62 + speed * 11, t, 0.1); H.o2.frequency.setTargetAtTime(124 + speed * 23, t, 0.1); },
   pop() { if (!ctx || !enabled) return; tone(520, ctx.currentTime, 0.09, 'sine', 0.06, 760); },
   // so the tune player can share the volume and on/off
   debug() { return ctx ? { state: ctx.state, gain: +master.gain.value.toFixed(2), rain: +layers.rain.g.gain.value.toFixed(3), sea: +layers.sea.g.gain.value.toFixed(3), fall: +layers.fall.g.gain.value.toFixed(3) } : null; },

@@ -496,3 +496,5 @@ body.walking #status, body.walking #back-nena { display: none !important; }
 #walkhelp b { padding: 4px 11px; background: #ffd93b; border: 2.5px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 900; cursor: pointer; animation: ph-up .25s; }
 #walkhelp b[hidden] { display: none; }
 #walkhelp .jump { position: fixed; right: 20px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 72px; height: 72px; border-radius: 50%; padding: 0; font-size: 15px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--line); }
+#walkhelp .robot { flex: none; padding: 5px 12px; background: #ffe3f2; color: var(--ink); border: 2.5px solid var(--line); border-radius: 999px; font-weight: 900; font-size: 13px; }
+#walkhelp .robot[aria-pressed=true] { background: #ff9ad5; }
