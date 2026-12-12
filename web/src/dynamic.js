@@ -4,6 +4,33 @@ import * as THREE from 'three';
 import { makeTree, dropTree, stageForAge } from './trees.js';
 import { pastel } from './palette.js';
 import { whenKit, kitParts, kitModel } from './kit.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+// Nena's friends, modelled in art/friends.blend (art/tools/make-friends.py): each one has legs, a head and a tail
+// (and wings for the birds) that move on their own. Loaded once the island is in; until then the older models stand in.
+let friendsGltf = null; const friendWaiters = [], friendMats = new Map();
+whenKit(() => setTimeout(() => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(`${import.meta.env.BASE_URL}models/friends.glb`,
+  g => { friendsGltf = g; friendWaiters.splice(0).forEach(f => f()); }, undefined, e => console.warn('[friends]', e)), 400));
+const whenFriends = f => (friendsGltf ? f() : friendWaiters.push(f));
+function friendModel(kind) {
+  const src = friendsGltf?.scene.getObjectByName('Friend_' + kind[0].toUpperCase() + kind.slice(1)); if (!src) return null;
+  const m = src.clone(true); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
+  m.traverse(o => { if (!o.isMesh) return; const c = o.material.color.getHex();
+    o.material = friendMats.get(c) || friendMats.set(c, new THREE.MeshLambertMaterial({ color: o.material.color, flatShading: true })).get(c); o.castShadow = false; });
+  const part = re => { let f = null; m.traverse(o => { if (!f && !o.isMesh && re.test(o.name)) f = o; }); return f; };
+  m.userData.parts = { legs: ['FL', 'FR', 'BL', 'BR'].map(k => part(new RegExp('^Leg_' + k))), tail: part(/^Tail/), head: part(/^Head/), wings: [part(/^Wing_L/), part(/^Wing_R/)] };
+  return m;
+}
+// legs stepping in pairs, a wagging tail, a nodding head, flapping wings
+export function moveParts(body, t, how) {
+  const P = body.userData.parts; if (!P) return;
+  const walk = how === 'walk' || how === 'jog', f = how === 'jog' ? 14 : 8, s = Math.sin(t * f);
+  P.legs.forEach((l, i) => { if (l) l.rotation.x = walk ? (i === 0 || i === 3 ? s : -s) * (how === 'jog' ? 0.75 : 0.5) : 0; });
+  if (P.tail) { P.tail.rotation.y = Math.sin(t * (walk ? 9 : how === 'happy' ? 12 : 2.2)) * (how === 'happy' ? 0.5 : 0.25); P.tail.rotation.x = walk ? -0.15 : 0; }
+  if (P.head) { P.head.rotation.x = walk ? Math.sin(t * f * 2) * 0.05 : how === 'peck' ? Math.max(0, Math.sin(t * 3)) * 0.5 : Math.sin(t * 0.8) * 0.06; P.head.rotation.y = how === 'idle' ? Math.sin(t * 0.37) * 0.35 : 0; P.head.rotation.z = how === 'sing' ? Math.sin(t * 2.5) * 0.18 : 0; }
+  P.wings.forEach((w, i) => { if (w) w.rotation.y = (i ? 1 : -1) * (how === 'sing' || how === 'jump' ? 0.3 + Math.max(0, Math.sin(t * 12)) * 0.7 : walk ? Math.abs(s) * 0.25 : 0.05); });
+}
 const KIT_DECOR = new Set(['bench', 'lantern', 'cairn', 'shell arch', 'birdbath', 'scarecrow', 'signpost', 'campfire', 'wind chime', 'log stool', 'stepping stones', 'clay pot', 'stick fence', 'blossom wreath', 'mushroom stool', 'snow globe', 'pearl lamp', 'gold trophy']);
 import { BLOOMS } from '../../shared/data.js';
 import { PLACES, site } from '../../shared/world.js';
@@ -82,7 +109,8 @@ function critter(kindIn) {
   g.scale.setScalar(1.25); g.userData.body = body;
   // the Blender model for this animal replaces the simple one
   const model = { seal: 'Seal', puffin: 'Puffin', fox: 'Fox', otter: 'Otter', hare: 'Hare', owl: 'Owl', walrus: 'Walrus', badger: 'Badger', hedgehog: 'Hedgehog', raccoon: 'Raccoon', frog: 'Frog', duck: 'Duck', deer: 'Deer', bear: 'Bear' }[kindIn];
-  whenKit(() => { const m = kitParts(model); if (!m) return; body.clear(); body.add(m); g.scale.setScalar(1); });
+  whenKit(() => { if (body.userData.parts) return; const m = kitParts(model); if (!m) return; body.clear(); body.add(m); g.scale.setScalar(1); });
+  whenFriends(() => { const m = friendModel(kindIn); if (!m) return; body.clear(); body.add(m); body.userData.parts = m.userData.parts; g.scale.setScalar(1); });
   return g;
 }
 
@@ -157,7 +185,8 @@ export function buildDynamic(scene) {
       const ph = t * 9;
       if (b) { if (c.mode === 'walk') { b.rotation.z = Math.sin(ph) * 0.12; b.position.y = Math.abs(Math.sin(ph)) * 0.08; b.scale.y = 1; }
         else if (c.mode === 'sit') { b.rotation.z = Math.sin(t * 1.3) * 0.04; b.position.y = -0.12; b.scale.y = 0.9; }   // settled on the log, swaying a little
-        else { b.rotation.z = Math.sin(t * 2) * 0.05; b.position.y = Math.abs(Math.sin(t * 3)) * 0.03; b.scale.y = 1; } } }   // warming by the fire
+        else { b.rotation.z = Math.sin(t * 2) * 0.05; b.position.y = Math.abs(Math.sin(t * 3)) * 0.03; b.scale.y = 1; }   // warming by the fire
+        if (b.userData.parts) { if (c.mode === 'walk') { b.rotation.z *= 0.3; b.position.y *= 0.4; } moveParts(b, t, c.mode === 'walk' ? 'walk' : talkTo ? 'happy' : c.mode === 'sit' ? 'idle' : 'warm'); } } }
     for (const m of glows) m.emissiveIntensity = 0.3 + night * 1.6;
     for (const m of spots.values()) { const f = m.getObjectByName('float'); if (f) { f.position.y = Math.sin(t * 1.2) * 0.4; f.rotation.y = t * 0.4; } const pu = m.getObjectByName('pulse'); if (pu) pu.scale.setScalar(1 + Math.sin(t * 3) * 0.2); }
     for (const d of decorG.children) if (d.userData.sing) d.rotation.z = Math.sin(t * 3 + d.id) * 0.12;
@@ -176,6 +205,7 @@ export function buildDynamic(scene) {
       else if (n.anim === 'peck') { b.rotation.x = Math.max(0, Math.sin(ph * 3)) * 0.4; }
       else if (n.anim === 'lie') { b.rotation.z = 1.2; b.position.y = 0.25; }
       else b.position.y = Math.sin(ph * 2) * 0.01;
+      if (b.userData.parts) { if (n.moving) { b.rotation.z *= 0.3; b.position.y *= 0.5; } if (n.anim === 'lie' && !n.moving) { b.rotation.z = 0.35; b.position.y = 0; }   // already lying down: just a lazy roll moveParts(b, ph, n.moving ? (n.anim === 'jog' ? 'jog' : 'walk') : n.anim === 'lie' ? 'lie' : n.anim || 'idle'); }   // the new models walk on their legs, so they rock less
       let tag = m.getObjectByName('label'); if (tag) tag.visible = display.labels; const want = n.doing ? `${n.name}: ${n.doing}` : n.name;
       if (!tag || tag.userData.text !== want) { if (tag) m.remove(tag); tag = label(want, 2.2); tag.userData.text = want; tag.visible = display.labels; m.add(tag); }
     }
