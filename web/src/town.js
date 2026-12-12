@@ -206,6 +206,8 @@ export function buildTown() {
     box(1.5, 0.5, 0.45, P.woodDark, 2.1, 0.25, 3.1, hp); for (let i = 0; i < 3; i++) flower(1.6 + i * 0.5, 3.1, 0.5, P.petals[i], g).position.y = 0.55;   // growing in the planter
     // level 2: a side room. level 3: an upstairs.
     const l2 = new THREE.Group(), l3 = new THREE.Group(); g.add(l2, l3); house.extras = [l2, l3];
+    // her front door, for walking in (interior.js): the door itself, and where you stand when you come back out
+    (town.userData.doors ||= {}).home = { group: g, at: new THREE.Vector3(-1.3, 0, 2.3), out: new THREE.Vector3(-1.3, 0, 3.6), extras: [l2, l3] };
     mesh(new THREE.BoxGeometry(2.6, 2.4, 3.2), house.wall, -3.8, 1.2, -0.2, l2); const r2 = gable(2.6, 3.2, 1.1, 0, 2.4, l2); r2.material = house.roof; r2.position.x = -3.8; r2.position.z = -0.2; box(0.9, 0.8, 0.14, win, -3.8, 1.3, 1.43, l2);
     mesh(new THREE.BoxGeometry(3.4, 2.2, 3.0), house.wall, 0.3, 5.0, -0.3, l3); const r3 = gable(3.4, 3.0, 1.3, 0, 6.1, l3); r3.material = house.roof; r3.position.x = 0.3; r3.position.z = -0.3; box(1.0, 0.8, 0.14, win, 0.3, 5.0, 1.23, l3);
     // the Blender house: same rooms, so buying an extension still shows the same part

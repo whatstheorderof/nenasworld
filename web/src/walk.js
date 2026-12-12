@@ -19,10 +19,10 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
   const canvas = renderer.domElement;
 
   // ---- what you can stand on and bump into: her island's solid things (not water, glass, glows or grass) ----
-  let gathered = false;
+  let gathered = false, homeSolid = [];
   function gather() {
     if (gathered) return; gathered = true;   // the home island doesn't change, so this is done once
-    solid = []; soft = []; scene.updateMatrixWorld(true);
+    solid = []; soft = []; homeSolid = solid; scene.updateMatrixWorld(true);
     const near = new THREE.Vector3();
     scene.traverse(o => {
       if ((o.isSprite || (o.isMesh && o.material?.transparent)) && !(nena.root && isInside(o, nena.root))) { soft.push(o); return; }   // see-through things: hidden when right in your face
@@ -204,5 +204,7 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
   let hintFn = null;
   function setHint(t, fn) { hintFn = fn; if (t === hint || !helpEl) return; hint = t; const h = helpEl.querySelector('b'); h.textContent = t; h.hidden = !t; }
   let footHit = null;
-  return { start, stop, update, setHint, get on() { return on; }, get where() { return on && ready ? pos : null; }, face(x, z) { yaw = Math.atan2(x - pos.x, z - pos.z); pitch = 0; }, toggle() { on ? stop() : start(); } };
+  // somewhere else to walk about (inside a building): its own things to stand on and bump into, and where to appear
+  function useWorld(list, at, facing) { if (!gathered) gather(); solid = list || homeSolid; ladders = list ? [] : (town.town.userData.ladders?.() || []); if (at) { pos.copy(at); yaw = facing ?? yaw; pitch = 0; vy = 0; air = false; climbing = null; } }
+  return { start, stop, update, setHint, useWorld, get yaw() { return yaw; }, get on() { return on; }, get where() { return on && ready ? pos : null; }, face(x, z) { yaw = Math.atan2(x - pos.x, z - pos.z); pitch = 0; }, toggle() { on ? stop() : start(); } };
 }

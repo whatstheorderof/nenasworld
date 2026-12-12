@@ -7,6 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { crtPass, pixelPass } from './looks.js';
 import { initPhone, initCamera } from './phone.js';
 import { createWalk } from './walk.js';
+import { createInteriors } from './interior.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { PLACES, NEEDS, ISLETS, WORLD, SKY_ISLANDS, TRIP_ISLES, LONE_ISLES, BALLOON, FORAGE, CAMPERS, TOWN_ISLANDS, NEIGHBOURS, isletPos, isleSpot, islePos, townPos, site, RIVER, RUIN_ISLE, BLOOM_ISLE } from '../../shared/world.js';
 import { kitModel as kitM, whenKit as whenK, flutter, snowCover } from './kit.js';
@@ -956,7 +957,7 @@ const clock = new THREE.Clock(), bubble = $('bubble'), head = new THREE.Vector3(
 let swimT = 0, heading = 0, elapsed = 0, lastSay = null, talkUntil = 0;
 let chopT = null, chopping = null, voyS = null, voyRun = null;
 // meeting you in first person: what she says (shown only here, in your bubble), and how she reacts
-let meet = null, localSay = null;
+let meet = null, localSay = null, door = null;
 const nenaSays = text => { localSay = { text, until: Date.now() + 6000, talk: elapsed + Math.min(2.5, 0.6 + text.length * 0.04) }; };
 const greeting = () => { const h = now?.hour ?? 12;
   return pickOf(h >= 21 || h < 6 ? ["Oh! You're up late too.", 'Hello! Look at all the stars.', 'Shh, everyone is asleep. Hello though!']
@@ -965,7 +966,7 @@ const greeting = () => { const h = now?.hour ?? 12;
 const HELLOS = ['Hello again!', 'I like having company.', 'Do you want to see the pond?', 'Shall we look for bugs later?', 'Watch this!', "You can stay as long as you like.", 'Mind the lagoon, it is cold.', 'Have you been up the lookout? There is a ladder.'];
 function hello() { if (!meet) return; meet.emote = pickOf(['heart', 'exclaim', 'heart']); meet.pop = elapsed + 2.2; meet.hop = elapsed + 0.7;
   const doing = now?.activity?.phase === 'doing' && now.activity.label; nenaSays(doing && Math.random() < 0.3 ? `I'm ${doing}. Come and watch!` : pickOf(HELLOS)); sound.pop?.(); }
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'e' && walk?.on && meet && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) hello(); });   // the woodlot tree she is chopping, and how far she got
+addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'e' || !walk?.on || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (door?.near) door.go(); else if (meet) hello(); });   // the woodlot tree she is chopping, and how far she got
 function frame() {
   const dt = Math.min(0.1, clock.getDelta()); elapsed += dt;
   const act = now?.activity || { phase: 'idle', action: 'idle', anim: 'stand' };
@@ -1002,8 +1003,10 @@ function frame() {
       if (d < 4.2 && Math.abs(me.y - pos.y) < 2.5) { if (!meet) { meet = { at: elapsed, emote: 'heart', pop: elapsed + 2.5, hop: elapsed + 0.6 }; nenaSays(greeting()); }
         meet.dx = dx; meet.dz = dz; meet.dy = me.y - pos.y; if (act.phase !== 'walking') heading = Math.atan2(dx, dz); }
       else if (meet && d > 6.5) meet = null;
-      walk.setHint(meet ? (matchMedia('(pointer: coarse)').matches ? 'Tap to say hello' : 'Press E to say hello') : '', meet ? hello : null); }
-    else meet = null; }
+      const touch = matchMedia('(pointer: coarse)').matches; door = interiors?.update();   // a door you can go through comes first
+      if (door?.near) walk.setHint(touch ? door.text.replace('Press E to', 'Tap to') : door.text, door.go);
+      else walk.setHint(meet ? (touch ? 'Tap to say hello' : 'Press E to say hello') : '', meet ? hello : null); }
+    else { meet = null; if (walk?.on) { door = interiors?.update(); walk.setHint(door?.near ? door.text : '', door?.go); } else door = interiors?.update(); } }
   if (qs.has('face')) heading = Number(qs.get('face'));   // preview: which way she faces
   pos.lerp(goal, act.phase === 'walking' && vel.lengthSq() > 0 ? 1 - Math.exp(-dt * 14) : k);   // on the move: follow closely; settling: ease in
   let dh = heading - nena.root.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -1148,6 +1151,7 @@ const phone = initPhone({
 });
 // walking about yourself, at her height (walk.js), from the camera button beside the phone
 var walk = createWalk({ camera, controls, scene, renderer, keys, town, sound, nena, onChange: on => { if (on && freeCam) $('cam').click(); $('back-nena').hidden = !on && !freeCam; if (on) $('back-nena').hidden = true; } });
+var interiors = createInteriors({ scene, walk, town, sound });
 var camUI = initCamera({ toggleWalk: () => walk.toggle(), isWalking: () => walk.on, toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam,
   setView, getView: () => view, LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); }, shareView,
   onOpen: () => phone.close(false) });
