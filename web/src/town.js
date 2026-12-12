@@ -200,7 +200,7 @@ export function buildTown() {
     for (const s of [-1, 1]) box(0.3, h, 0.3, trim, s * (w / 2), h / 2, depth / 2, hp);
     gable(w, depth, 1.7, 0, h, hp).material = house.roof;
     box(1.0, 1.7, 0.14, trim, -w / 4, 0.85, depth / 2 + 0.03, hp); box(1.1, 0.9, 0.14, win, w / 4, 1.35, depth / 2 + 0.03, hp);
-    sign('NENA', 1.7, g, 0, h - 0.62, depth / 2 + 0.125, { bg: '#f4eee2', fg: '#c45a7a', board: false, h: 0.42 });
+    const nameSign = sign('NENA', 1.36, g, 0, h - 0.62, depth / 2 + 0.125, { bg: '#f4eee2', fg: '#c45a7a', board: false, h: 0.4 });
     box(0.8, 1.6, 0.8, 0xb86b4b, 1.4, 4.4, -0.8, hp); box(1.0, 0.25, 1.0, 0x8a4a34, 1.4, 5.25, -0.8, hp);   // chimney
     box(1.6, 0.12, 0.9, trim, -1.3, 0.06, 2.75, hp);                                                        // doormat
     box(1.5, 0.5, 0.45, P.woodDark, 2.1, 0.25, 3.1, hp); for (let i = 0; i < 3; i++) flower(1.6 + i * 0.5, 3.1, 0.5, P.petals[i], g).position.y = 0.55;   // growing in the planter
@@ -219,6 +219,7 @@ export function buildTown() {
       for (const c of [...L2.children]) l2.add(c);
       for (const c of [...L3.children]) l3.add(c);
       m.remove(L2, L3); for (const c of [...m.children]) if (c.name !== 'SignAnchor') hp.add(c);
+      const a = part('SignAnchor'); if (a) nameSign.position.set(a.position.x - 0.03, a.position.y, a.position.z + 0.04);   // her name goes in the board the house was built with
     }); }
 
   // ---- fish stall --------------------------------------------------------
