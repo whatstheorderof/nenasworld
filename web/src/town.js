@@ -141,6 +141,7 @@ export function buildTown() {
   // Street lights. Only the first few carry a real light; the rest just glow (bloom does the rest).
   function lamp(x, z, kind = 'classic', face = 0) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = face; town.add(g);
+    const tall = { classic: 1.5, globes: 1.45, hanging: 1.5, torch: 1.2 }[kind] || 1; g.scale.setScalar(tall);   // street lamps stand well above a penguin's head
     const warm = () => glow(0xffe08a, 0xfff3c4);
     let top = 2.8;
     if (kind === 'classic') { box(0.18, 2.6, 0.18, P.woodDark, 0, 1.3, 0, g); box(0.5, 0.5, 0.5, warm(), 0, 2.8, 0, g); }
@@ -160,7 +161,7 @@ export function buildTown() {
     // the Blender lamp replaces the simple one (the torch keeps its live flame)
     const model = { classic: 'LampClassic', globes: 'LampTriple', hanging: 'LampHanging', bollard: 'LampBollard', torch: 'LampTorch' }[kind], light = warm();
     whenKit(() => { const m = kitModel(model, { glow_lampwarm: light }); if (!m) return; for (const c of [...g.children]) if (!c.userData.keep) g.remove(c); g.add(m); });
-    if (lamps.length < 14 && kind !== 'bollard') { const l = new THREE.PointLight(kind === 'torch' ? 0xff9a4a : 0xffc870, 0, 12, 1.8); l.position.set(x, top, z); town.add(l); lamps.push(l); }
+    if (lamps.length < 14 && kind !== 'bollard') { const l = new THREE.PointLight(kind === 'torch' ? 0xff9a4a : 0xffc870, 0, 12, 1.8); l.position.set(x, top * tall, z); town.add(l); lamps.push(l); }
     return g;
   }
   const petalMats = {}, petalMat = c => petalMats[c] ||= new THREE.MeshLambertMaterial({ color: pastel(c), flatShading: true });

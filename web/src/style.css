@@ -29,7 +29,7 @@ textarea { min-height: 96px; resize: vertical; }
 #offline { max-width: min(520px, 60vw); text-align: center; font-size: 12px; opacity: .92; }
 [hidden] { display: none !important; }
 #panel { z-index: 4; }   /* above the speech bubbles, which belong to the world */
-#camhelp { position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+#camhelp { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-size: 12px; font-weight: 800; white-space: nowrap; }
 
 .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .gallery figure { margin: 0; }
@@ -96,7 +96,7 @@ button.inline { background: var(--paper); border: 2px solid var(--line); border-
   .stampbook { grid-template-columns: repeat(3, 1fr); gap: 6px 4px; }
   .gallery { gap: 6px; }
 
-  #camhelp { bottom: calc(62px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); white-space: normal; text-align: center; font-size: 11px; padding: 5px 10px; }
+  #camhelp { bottom: calc(128px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); white-space: normal; text-align: center; font-size: 11px; padding: 5px 10px; }
   #offline { top: auto; bottom: calc(62px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); font-size: 11px; padding: 6px 10px; }
   #stamp-pop { top: 30%; padding: 10px 14px 10px 10px; gap: 10px; max-width: calc(100vw - 24px); }
   #stamp-pop canvas { width: 72px; height: 90px; }
@@ -471,7 +471,7 @@ body.calm .bb-st img { animation: none; }
 #ph-title { text-transform: none; }
 
 /* ---- the camera button (beside the phone), its menu, and walking about ---- */
-#cam-btn { position: fixed; right: 136px; bottom: 18px; z-index: 5; width: 56px; height: 52px; display: grid; place-items: center; background: var(--paper); border: 3px solid var(--line); border-radius: 18px; box-shadow: 0 4px 0 var(--line); padding: 0; }
+#cam-btn { position: fixed; right: 148px; bottom: 18px; z-index: 5; width: 56px; height: 52px; display: grid; place-items: center; background: var(--paper); border: 3px solid var(--line); border-radius: 18px; box-shadow: 0 4px 0 var(--line); padding: 0; }
 #cam-btn svg { width: 32px; height: 32px; }
 #cam-btn:hover { background: #fff1d6; } #cam-btn:active, #cam-btn.on { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
 #cam-btn:focus-visible, #campop button:focus-visible, #walkhelp button:focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
@@ -489,7 +489,7 @@ body.walking #status, body.walking #back-nena { display: none !important; }
 #walkpad { position: fixed; left: 22px; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 5; width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 250, 240, .35); border: 3px solid rgba(29, 37, 69, .55); touch-action: none; display: grid; place-items: center; }
 #walkpad i { width: 52px; height: 52px; border-radius: 50%; background: var(--paper); border: 3px solid var(--line); box-shadow: 0 3px 0 var(--line); }
 @media (max-width: 700px) {
-  #cam-btn { right: 118px; bottom: calc(10px + env(safe-area-inset-bottom)); width: 50px; height: 46px; border-width: 2.5px; box-shadow: 0 3px 0 var(--line); }
+  #cam-btn { right: 128px; bottom: calc(10px + env(safe-area-inset-bottom)); width: 50px; height: 46px; border-width: 2.5px; box-shadow: 0 3px 0 var(--line); }
   #campop { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom)); width: min(330px, calc(100vw - 20px)); animation: none; }
   #walkhelp { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: calc(100vw - 20px); font-size: 12px; white-space: nowrap; }
 }
