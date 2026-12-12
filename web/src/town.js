@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { PLACES, WORLD, RIVER, BEACH, NEIGHBOURS, ORCHARD_TREES, WOODLOT, ISLETS, BIG_ROCK, CLOCK, isletPos, site, PATHS, SQUARE, SQUARE_SEATS, BOARD, FLAG, RING, OBSTACLES, BALLOON, onPath, STREAM, STREAM_A, nearRiver as riverBand } from '../../shared/world.js';
 import { drawPicture } from './art.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pastel } from './palette.js';
 import { waterMaterial } from './water.js';
 import { buildRim, buildPromenade } from './rim.js';
@@ -494,13 +495,15 @@ export function buildTown() {
     beamLight = new THREE.SpotLight(0xffe9b0, 0, 90, 0.2, 0.6, 1.2); beamLight.position.set(0, 0, 0); beam.add(beamLight); beamLight.target.position.set(40, -12, 0); beam.add(beamLight.target); }
 
   // ---- fairy lights: strings of small bulbs draped along some buildings --------------------
-  const bulbs = [];
+  const bulbs = [], wires = [];
   const FAIRY = [0xffd93b, 0xff7fa3, 0x9fe0c8, 0xfff3c4, 0x58b7e8, 0xff8a1f];
   function fairy(group, pts, sag = 0.25, spacing = 0.32) {
     group.updateMatrixWorld(true);
     const world = pts.map(([x, y, z]) => group.localToWorld(new THREE.Vector3(x, y, z)));
     for (let i = 0; i < world.length - 1; i++) { const a = world[i], b = world[i + 1], n = Math.max(2, Math.round(a.distanceTo(b) / spacing));
-      for (let k = 0; k <= n; k++) { const t = k / n, p = a.clone().lerp(b, t); p.y -= Math.sin(t * Math.PI) * sag * a.distanceTo(b) / 3; bulbs.push({ p, c: new THREE.Color(FAIRY[bulbs.length % FAIRY.length]), ph: Math.random() * 6.283 }); } }
+      const drop = t => a.clone().lerp(b, t).setY(a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * sag * a.distanceTo(b) / 3);
+      wires.push(Array.from({ length: 13 }, (_, k) => drop(k / 12)));   // the wire they hang from, following the same sag
+      for (let k = 0; k <= n; k++) { const p = drop(k / n); p.y -= 0.06; bulbs.push({ p, c: new THREE.Color(FAIRY[bulbs.length % FAIRY.length]), ph: Math.random() * 6.283 }); } }
   }
   const front = key => town.children.find(o => o.isGroup && Math.abs(o.position.x - site(key).x) < 0.01 && Math.abs(o.position.z - site(key).z) < 0.01);
 
@@ -800,6 +803,8 @@ export function buildTown() {
     pts.push(pts[0]); fairy(town, pts, 0.55, 0.36); }
   const fairyMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), bulbs.length);
   { const m = new THREE.Object3D(); bulbs.forEach((b, i) => { m.position.copy(b.p); m.updateMatrix(); fairyMesh.setMatrixAt(i, m.matrix); fairyMesh.setColorAt(i, b.c); }); town.add(fairyMesh); }
+  if (wires.length) { const w = new THREE.Mesh(mergeGeometries(wires.map(p => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 24, 0.014, 4, false))), new THREE.MeshLambertMaterial({ color: 0x2b2d3a }));
+    w.name = 'fairy-wires'; town.add(w); }
 
   document.fonts?.ready.then(() => signs.forEach(d => d()));
 
