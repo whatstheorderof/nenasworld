@@ -841,7 +841,7 @@ canvas.addEventListener('dblclick', e => {
 
 // ---- the sky balloon: waits by the lookout, carries her to the big islands -------------------
 const balloon = new THREE.Group(), balloonPad = new THREE.Group(); scene.add(balloon, balloonPad);
-balloonPad.position.set(BALLOON.x, 0, BALLOON.z); balloon.position.set(BALLOON.x, 0.45, BALLOON.z); balloon.scale.setScalar(1.9); balloonPad.scale.setScalar(1.7);   // big enough for her to stand in the basket
+balloonPad.position.set(BALLOON.x, 0, BALLOON.z); balloon.position.set(BALLOON.x, 0.45, BALLOON.z); balloon.scale.setScalar(2.64); balloonPad.scale.setScalar(2.36);   // big enough for her to stand in the basket
 const balloonGlow = { value: 0 }; let balloonFlame = null, balloonHeat = 0;
 whenK(() => {
   const b = kitM('SkyBalloon', { glow_flame: new THREE.MeshBasicMaterial({ color: 0xffb04a, transparent: true, opacity: 0.9, depthWrite: false }) });
@@ -885,7 +885,7 @@ function voyagePose(act) {
   if (p < 0.1 || p > 0.9) {
     const u = p < 0.1 ? p / 0.1 : 1 - (p - 0.9) / 0.1, e = u * u * (3 - 2 * u), b = home.clone().lerp(land, e); b.y += Math.sin(e * Math.PI) * 45;
     const dir = p < 0.1 ? land.clone().sub(home) : home.clone().sub(land);
-    return { flying: true, balloon: b, pos: b.clone().add(new V3(0, 0.85, 0)), heading: Math.atan2(dir.x, dir.z), act: { ...act, ride: false, phase: 'doing', anim: 'lookup', flying: true }, isl, text: p < 0.1 ? `flying the balloon to ${isl.name}` : 'flying home in the balloon' };
+    return { flying: true, balloon: b, pos: b.clone().add(new V3(0, 1.18, 0)), heading: Math.atan2(dir.x, dir.z), act: { ...act, ride: false, phase: 'doing', anim: 'lookup', flying: true }, isl, text: p < 0.1 ? `flying the balloon to ${isl.name}` : 'flying home in the balloon' };
   }
   const stops = ['pad', ...(act.route || []), 'pad'], segs = stops.length - 1, x = (p - 0.1) / 0.8 * segs, i = Math.min(segs - 1, Math.floor(x)), f = x - i;
   const A = isleSpot(isl, stops[i]), B = isleSpot(isl, stops[i + 1]), walk = f < 0.3, w = walk ? f / 0.3 : 1;
@@ -1034,7 +1034,7 @@ function frame() {
   pos.lerp(goal, act.phase === 'walking' && vel.lengthSq() > 0 ? 1 - Math.exp(-dt * 14) : k);   // on the move: follow closely; settling: ease in
   let dh = heading - nena.root.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   nena.root.rotation.y += dh * k;
-  { const want = 1.45 * (Number(qs.get('size')) || 1) * (voy?.flying ? 0.72 : 1); nena.root.scale.setScalar(nena.root.scale.x + (want - nena.root.scale.x) * Math.min(1, dt * 8)); }   // smaller in the basket, so she fits inside it
+  { const want = 1.45 * (Number(qs.get('size')) || 1) ; nena.root.scale.setScalar(nena.root.scale.x + (want - nena.root.scale.x) * Math.min(1, dt * 8)); }   // smaller in the basket, so she fits inside it
   // her face: mood, weather, what she's doing and what just happened
   if (now?.say !== lastSay) { lastSay = now?.say; if (lastSay) talkUntil = elapsed + Math.min(2.5, 0.6 + lastSay.length * 0.04); }
   const f = feelings.compute(now && { ...now, weather: qs.get('weather') || now.weather }, elapsed, qs.get('feel') || window.__world?.feel);

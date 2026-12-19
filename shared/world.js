@@ -167,7 +167,9 @@ export function isleSpot(isl, key) {
   return { x: c.x + lx * Math.cos(th) + lz * Math.sin(th), y: c.y + (key === 'pad' ? 0.4 : 0), z: c.z - lx * Math.sin(th) + lz * Math.cos(th) };
 }
 // where the balloon waits on her island: just outside the lookout
-export const BALLOON = (() => { const l = PLACES.lookout, d = Math.hypot(l.x, l.z); return { x: Math.round(l.x / d * (d + 6.5) * 10) / 10, z: Math.round(l.z / d * (d + 6.5) * 10) / 10 }; })();
+// (out past the tower and along the edge a little, so the big balloon's envelope clears the tower's top)
+export const BALLOON = (() => { const l = PLACES.lookout, d = Math.hypot(l.x, l.z), ux = l.x / d, uz = l.z / d, R = d + 6.5, side = 5;
+  return { x: Math.round((ux * R - uz * side) * 10) / 10, z: Math.round((uz * R + ux * side) * 10) / 10 }; })();
 export const isletPos = i => ({ x: Math.cos(ISLETS[i].a) * ISLETS[i].r, z: Math.sin(ISLETS[i].a) * ISLETS[i].r });
 export const ORCHARD_TREES = [[-0.6, 2.4], [2.2, -1.4], [-2.2, -2.4]].map(([x, z]) => [PLACES.orchard.x + x, PLACES.orchard.z + z]);
 // the woodlot by the orchard: the trees she chops for wood. A felled one leaves a stump and grows back.
@@ -196,7 +198,7 @@ export const OBSTACLES = [
   { key: 'clock', ...CLOCK, r: 1.5 },
   { key: 'board', ...BOARD, r: 0.9 },
   { key: 'flag', ...FLAG, r: 0.9 },
-  { key: 'balloon', ...BALLOON, r: 4.4 },
+  { key: 'balloon', ...BALLOON, r: 5.6 },
   ...SQUARE_SEATS.map(q => ({ key: q.kind, x: q.x, z: q.z, r: 0.8 })),
   ...ORCHARD_TREES.map(([x, z]) => ({ key: 'tree', x, z, r: 0.9 })),
   ...WOODLOT.map(([x, z]) => ({ key: 'tree', x, z, r: 0.8 })),
