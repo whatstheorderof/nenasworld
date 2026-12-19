@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { crtPass, pixelPass } from './looks.js';
+import { crtPass, pixelPass, animePass } from './looks.js';
 import { initPhone, initCamera } from './phone.js';
 import { createWalk } from './walk.js';
 import { createInteriors } from './interior.js';
@@ -40,7 +40,7 @@ const $ = id => document.getElementById(id);
 
 // ---- settings (kept in this browser) -----------------------------------------------------
 const DEFAULTS = { sound: true, volume: 0.6, dots: localStorage.getItem('nena-dots') !== 'off', quality: matchMedia('(max-width: 700px)').matches ? 'low' : 'high', labels: true, bubbles: true, flashes: true, clock24: true, follow: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, res: 'auto', draw: 1 };
-const LOOKS = [['none', 'Clear'], ['dots', 'Printed dots'], ['crt', 'Old TV'], ['pixel', 'Pixels']];
+const LOOKS = [['none', 'Clear'], ['anime', 'Anime'], ['dots', 'Printed dots'], ['crt', 'Old TV'], ['pixel', 'Pixels']];
 const settings = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('nena-settings') || '{}') }; } catch { return { ...DEFAULTS }; } })();
 settings.look ??= settings.dots ? 'dots' : 'none';   // the old dots on/off switch became a choice of looks
 const saveSettings = () => { try { localStorage.setItem('nena-settings', JSON.stringify(settings)); } catch {} };
@@ -107,7 +107,15 @@ function fadeClouds(mat) {
       f = min(f, smoothstep(10.0, 34.0, distance(ic.xyz, uCamPos)));
       vFade = f; transformed *= f * f * (3.0 - 2.0 * f);`);
     sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('void main() {', `void main() {
-      if (vFade < 0.02) discard;`); }; }
+      if (vFade < 0.02) discard;`).replace('#include <opaque_fragment>', `
+      { // painted two-tone clouds: bright tops, lavender-blue bellies, a pink edge where they turn away
+        float upn = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+        vec3 base = diffuseColor.rgb;
+        vec3 cel = mix(base * vec3(0.74, 0.8, 0.98), base * 1.04, smoothstep(-0.25, -0.05, upn));
+        cel = mix(cel, base * vec3(1.0, 0.82, 0.9), (1.0 - smoothstep(0.0, 0.35, abs(normal.z))) * 0.5);
+        outgoingLight = cel;
+      }
+      #include <opaque_fragment>`); }; }
 fadeClouds(cloudMat);
 { const puff = new THREE.IcosahedronGeometry(1, 1), N = 80, PER = 7;
   const inst = new THREE.InstancedMesh(puff, cloudMat, N * PER), m = new THREE.Object3D();
@@ -174,10 +182,10 @@ const dots = new ShaderPass({
 dots.uniforms.cell.value = 5 * renderer.getPixelRatio();
 composer.addPass(dots);
 composer.addPass(new OutputPass());
-const crt = crtPass(), pixel = pixelPass(); composer.addPass(crt); composer.addPass(pixel);
-// picture style: 'dots' (printed), 'crt' (old television), 'pixel' (chunky retro) or 'none'
-function setLook(v) { settings.look = v; dots.enabled = v === 'dots'; crt.enabled = v === 'crt'; pixel.enabled = v === 'pixel'; sizeLooks(); }
-function sizeLooks() { const pr = renderer.getPixelRatio(), w = innerWidth * pr, h = innerHeight * pr; crt.uniforms.res.value = [w, h]; crt.uniforms.pr.value = pr; pixel.uniforms.res.value = [w, h]; pixel.uniforms.size.value = Math.round(5 * pr); }
+const crt = crtPass(), pixel = pixelPass(), anime = animePass(); composer.addPass(anime); composer.addPass(crt); composer.addPass(pixel);
+// picture style: 'anime' (painted TV anime), 'dots' (printed), 'crt' (old television), 'pixel' (chunky retro) or 'none'
+function setLook(v) { settings.look = v; anime.enabled = v === 'anime'; dots.enabled = v === 'dots'; crt.enabled = v === 'crt'; pixel.enabled = v === 'pixel'; sizeLooks(); }
+function sizeLooks() { const pr = renderer.getPixelRatio(), w = innerWidth * pr, h = innerHeight * pr; crt.uniforms.res.value = [w, h]; crt.uniforms.pr.value = pr; anime.uniforms.res.value = [w, h]; anime.uniforms.pr.value = pr; pixel.uniforms.res.value = [w, h]; pixel.uniforms.size.value = Math.round(5 * pr); }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { resize(); sizeLooks(); }); resize();
 
@@ -1052,7 +1060,7 @@ function frame() {
   town.setLights(nightness, elapsed);
   far.update(elapsed, nightness, sky);
   bugs.update(elapsed, nightness);
-  crt.uniforms.time.value = elapsed;
+  crt.uniforms.time.value = elapsed; anime.uniforms.time.value = elapsed;
   dots.uniforms.amount.value = 1 - nightness * 0.5;   // lighter touch at night so the glow reads
   dyn.update(dt, elapsed, qs.get('npcs') ? now?.npcs?.map(n => ({ ...n, out: true })) : now?.npcs, nightness);   // ?npcs=1 shows everyone (previews)
   { const p = nena.root.position, edge = Math.hypot(controls.target.x, controls.target.z) / WORLD.radius;

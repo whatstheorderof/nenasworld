@@ -10,7 +10,7 @@ void main() { vDir = normalize(position); vec4 p = modelViewMatrix * vec4(positi
 
 const frag = /* glsl */`
 uniform vec3 uTop, uHorizon, uSunDir, uMoonDir;
-uniform float uDay, uNight, uTime, uStreaks, uStars, uSunVis, uMoonVis, uOceanY, uHaze, uPhase;
+uniform float uDay, uNight, uTime, uStreaks, uStars, uSunVis, uMoonVis, uOceanY, uHaze, uPhase, uPaint, uDusk;
 uniform vec3 uCam;
 varying vec3 vDir;
 float h1(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -58,6 +58,52 @@ void main() {
     col = mix(col, vec3(1.0), (streak * 0.55 + thin * 0.25 * smoothstep(0.03, 0.2, el) * smoothstep(0.8, 0.35, el)) * uStreaks);
   }
 
+  // anime colour: a lilac-pink haze low down, the way painted skies go warm near the horizon
+  if (el > 0.0) col = mix(col, mix(vec3(0.86, 0.8, 1.0), vec3(1.0, 0.72, 0.7), uDusk), exp(-up * 9.0) * 0.28 * uDay * (1.0 - uHaze));
+
+  // painted clouds on a sheet of sky overhead: flat cel shapes with hard brushy edges, white where
+  // the sun catches them, lavender-blue underneath, a thin pink and cyan fringe, and pastel flecks
+  float cover = 0.0;
+  if (el > 0.015 && uPaint > 0.01) {
+    vec2 uv = d.xz / (el + 0.2) * 0.95 + vec2(uTime * 0.006, uTime * 0.002);
+    vec2 w = uv + vec2(fbm(uv * 0.7 + 3.1), fbm(uv * 0.7 + 8.4)) * 0.9;                   // a domain warp, so shapes billow
+    float n = fbm(w * 0.8);
+    float brush = vn(vec2(uv.x * 2.0 + uv.y * 0.6, uv.y * 26.0)) * 0.05;                  // dry-brush streaks along the edges
+    float th = 0.545 + brush - smoothstep(0.45, 1.0, el) * 0.04;                         // a little more cover overhead                                                  // thinner cover high overhead
+    float aa = max(fwidth(n) * 1.2, 0.002);                                                // crisp edges without stair-steps
+    float body = smoothstep(th - aa, th + aa, n);
+    vec2 sd = normalize(uSunDir.xz + 1e-4) * 0.22;
+    vec2 away = normalize(d.xz + 1e-4) * 0.18;                                             // further off = higher up the screen
+    float lit = (n - fbm((w + sd) * 0.8)) * 0.6 + (n - fbm((w + away) * 0.8));            // lit on top and on the sun side, shaded underneath
+    float sunny = smoothstep(-0.03, 0.0, lit);
+    float far = smoothstep(0.015, 0.12, el);                                              // they thin into the haze at the horizon
+    vec3 shade = mix(vec3(0.76, 0.84, 1.0), vec3(0.64, 0.57, 0.88), uDusk);              // lavender-blue bellies, violet at dusk
+    vec3 hi = mix(vec3(1.0, 1.0, 0.99), vec3(1.0, 0.86, 0.74), uDusk);                   // white tops, peach at dusk
+    vec3 cc = mix(shade, hi, sunny);
+    cc = mix(cc, cc * 0.96 + vec3(0.04), smoothstep(th + 0.08, th + 0.2, n) * 0.5);       // a paler core
+    float rim = smoothstep(th - 0.012 - aa, th - aa, n) * (1.0 - body);                    // a thin fringe just outside the edge
+    vec3 fringe = mix(vec3(1.0, 0.7, 0.82), vec3(0.62, 0.95, 1.0), step(0.0, lit));       // pink on the shadow side, cyan on the sun side
+    vec3 night = vec3(0.022, 0.03, 0.1) + vec3(0.05, 0.06, 0.11) * sunny * uMoonVis;      // dark at night, moon-edged (linear colour)
+    cc = mix(cc, night, uNight); fringe = mix(fringe, night * 1.4, uNight);
+    col = mix(col, fringe, rim * 0.45 * far * uPaint * (1.0 - uNight * 0.7));
+    col = mix(col, cc, body * far * uPaint); cover = body * far * uPaint;
+    // small pastel flecks drifting near the clouds: mint, peach and pink scraps of colour
+    vec2 fc = uv * 2.6 + 11.0; vec2 fi = floor(fc);
+    float pick = h1(vec3(fi, 5.0));
+    float fn = fbm(fc * 1.7 + pick * 9.0), fa = max(fwidth(fn), 0.002);
+    float fleck = smoothstep(0.65 - fa, 0.65 + fa, fn) * step(0.55, pick) * smoothstep(th - 0.2, th - 0.04, n) * (1.0 - body);
+    vec3 fcol = pick < 0.7 ? vec3(0.72, 0.96, 0.74) : pick < 0.85 ? vec3(1.0, 0.84, 0.64) : vec3(1.0, 0.74, 0.84);
+    col = mix(col, fcol, fleck * 0.6 * far * uPaint * uDay);
+  }
+
+  // broad soft light shafts fanning out from the sun across the whole sky
+  if (uSunVis > 0.01 && el > -0.05) {
+    vec3 t, b; frame(uSunDir, t, b);
+    float ang = acos(clamp(dot(d, uSunDir), -1.0, 1.0)), phi = atan(dot(d, b), dot(d, t));
+    float shafts = smoothstep(0.55, 1.0, sin(phi * 5.0 + sin(phi * 3.0 + uTime * 0.05) * 1.5)) * 0.6 + smoothstep(0.7, 1.0, sin(phi * 17.0 + 1.3)) * 0.4;
+    col += vec3(1.0, 0.98, 0.9) * shafts * exp(-ang * 1.1) * smoothstep(0.08, 0.3, ang) * 0.08 * uSunVis * uPaint;
+  }
+
   // stars: one candidate per cell of a grid on the sky; most cells are empty
   if (uStars > 0.01 && el > -0.02) {
     vec3 p = d * 95.0, c = floor(p);
@@ -74,7 +120,7 @@ void main() {
         float tw = 0.65 + 0.35 * sin(uTime * (1.0 + big * 3.0) + r * 60.0);
         float tint = h1(cell + 3.0);
         vec3 sc = tint < 0.12 ? vec3(1.0, 0.75, 0.88) : tint < 0.22 ? vec3(0.8, 0.88, 1.0) : vec3(1.0, 0.98, 0.92);
-        col += sc * max(spark, dot0) * tw * uStars * smoothstep(-0.02, 0.1, el) * 1.3;
+        col += sc * max(spark, dot0) * tw * uStars * smoothstep(-0.02, 0.1, el) * 1.3 * (1.0 - cover);   // hidden behind clouds
       }
     }
   }
@@ -124,7 +170,7 @@ export function buildSky(scene) {
     uCam: { value: new THREE.Vector3() }, uOceanY: { value: -900 }, uHaze: { value: 0 },
     uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(0, 0.3, -1).normalize() }, uMoonDir: { value: new THREE.Vector3(0, 0.3, 1).normalize() },
-    uDay: { value: 1 }, uNight: { value: 0 }, uTime: { value: 0 }, uStreaks: { value: 1 }, uStars: { value: 0 }, uSunVis: { value: 1 }, uMoonVis: { value: 0 }, uPhase: { value: 0.5 },
+    uDay: { value: 1 }, uNight: { value: 0 }, uTime: { value: 0 }, uStreaks: { value: 1 }, uStars: { value: 0 }, uSunVis: { value: 1 }, uMoonVis: { value: 0 }, uPhase: { value: 0.5 }, uPaint: { value: 1 }, uDusk: { value: 0 },
   };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), new THREE.ShaderMaterial({ uniforms: uni, vertexShader: vert, fragmentShader: frag, side: THREE.BackSide, depthWrite: false, fog: false }));
   dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
@@ -149,6 +195,8 @@ export function buildSky(scene) {
     const clear = Math.max(0, 1 - grey * 1.4 - mist);
     uni.uStreaks.value = (0.35 + d * 0.65) * (1 - grey * 0.8) * (1 - mist) * (d > 0.3 ? 1 : 0.35);
     uni.uStars.value = smoothstep(0.35, 0.9, n) * clear;
+    uni.uPaint.value = (1 - grey * 0.75) * (1 - mist * 0.8);   // the painted clouds: fewer when grey, gone in mist
+    uni.uDusk.value = Math.min(1, dusk * 1.3);
     // the sun crosses the sky from 6 to 18, the moon from 18 to 6; both stay fairly low so they show above the island
     const ts = (hour - 5.5) / 14.5, tm = ((((hour - 20) % 24) + 24) % 24) / 9.5;
     uni.uSunDir.value.copy(dirAt(-1.1 + ts * 2.4 - Math.PI / 2, 0.03 + Math.sin(Math.PI * Math.min(1, Math.max(0, ts))) * 0.17));

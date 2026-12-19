@@ -45,3 +45,49 @@ export function pixelPass() {
       }`,
   });
 }
+
+// A painted-anime look, after the skies in TV anime backgrounds: pink and cyan colour fringing that grows
+// toward the edges, fine diagonal hatching laid over the shadows, broad soft light shafts and a warm light
+// leak from the top corner, thin pastel streaks across the bright sky, a richer grade and a little grain.
+export function animePass() {
+  return new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, res: { value: [1, 1] }, pr: { value: 1 }, time: { value: 0 } },
+    vertexShader: VS,
+    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform float pr; uniform float time; varying vec2 vUv;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main(){
+        vec2 px = gl_FragCoord.xy / pr;                                                             // css pixels
+        vec2 c = vUv - 0.5; float r2 = dot(c, c);
+        vec2 sh = c * (0.0015 + r2 * 0.006) + vec2(0.6 * pr / res.x, 0.0);                          // fringe: stronger out at the edges
+        vec3 col = vec3(texture2D(tDiffuse, vUv + sh).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - sh).b);
+        vec3 bl = texture2D(tDiffuse, vUv + sh * 2.5).rgb;
+        col += (vec3(1.0, 0.55, 0.75) * max(0.0, bl.r - col.r) + vec3(0.45, 0.9, 1.0) * max(0.0, col.b - bl.b)) * 0.22;   // pink and cyan halos on edges
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        // the grade: a touch more colour, shadows lifted toward teal, highlights a little creamy
+        col = mix(vec3(lum), col, 1.14);
+        col += vec3(-0.01, 0.025, 0.045) * (1.0 - smoothstep(0.0, 0.55, lum)) + vec3(0.03, 0.02, -0.01) * smoothstep(0.6, 1.0, lum);
+        // fine diagonal hatching over the darker parts, like the shadow lines painted over foliage and rock
+        vec2 dir = normalize(vec2(1.0, 1.0));
+        float s = dot(px, vec2(dir.x, -dir.y)) / 6.0;
+        float line = smoothstep(0.32, 0.0, abs(fract(s) - 0.5) - 0.18) * (0.6 + 0.4 * vn(px * 0.02 + time * 0.05));
+        col *= 1.0 - line * 0.13 * (1.0 - smoothstep(0.25, 0.85, lum));
+        // broad light shafts falling from the top right, drifting slowly, and a warm leak in that corner
+        vec2 q = vUv - vec2(1.05, 1.1); float a = atan(q.y, q.x);
+        float shaft = smoothstep(0.5, 1.0, sin(a * 26.0 + time * 0.12) * 0.5 + sin(a * 11.0 - time * 0.07) * 0.5 + 0.2);
+        float fall = exp(-length(q) * 1.6);
+        col += vec3(1.0, 0.97, 0.88) * shaft * fall * 0.12;
+        col += vec3(1.0, 0.92, 0.78) * exp(-length(q * vec2(1.0, 1.4)) * 3.2) * 0.22;
+        col += vec3(1.0, 0.7, 0.82) * exp(-length(vUv - vec2(-0.1, -0.1)) * 3.5) * 0.06;         // a faint pink leak low left
+        // thin pastel streaks across the bright sky: a few rows, broken into dashes
+        float row = floor(px.y / 2.0), pick = hash(vec2(row, 3.0)), band = floor(px.y / 90.0);
+        float dash = smoothstep(0.55, 0.7, vn(vec2(px.x / 60.0 + pick * 40.0 + time * 0.3, row)));
+        float streak = step(0.93, pick) * dash * smoothstep(0.55, 0.85, lum) * step(0.5, hash(vec2(band, 9.0)));
+        col = mix(col, hash(vec2(row, 1.0)) < 0.6 ? vec3(1.0, 0.78, 0.9) : vec3(0.78, 0.95, 1.0), streak * 0.35);
+        col += (hash(px + fract(time * 7.0) * 100.0) - 0.5) * 0.025;                               // grain
+        col *= 1.0 - 0.18 * pow(r2 * 2.2, 1.6);                                                     // soft corners
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }`,
+  });
+}

@@ -430,6 +430,7 @@ body.calm #phone { animation: none; }
 .ph-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ph-looks button { display: flex; flex-direction: column; align-items: center; gap: 5px; border-radius: 14px; padding: 7px 6px; }
 .lk { display: block; width: 100%; height: 42px; border: 2px solid var(--line); border-radius: 8px; background: linear-gradient(#8fd8ff 0 55%, #7cc56b 55%); }
+.lk-anime { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(40, 60, 110, .1) 5px 6px), radial-gradient(circle at 92% 0, rgba(255, 246, 220, .95), transparent 45%), radial-gradient(ellipse 30% 22% at 30% 30%, #fff 60%, rgba(255, 190, 215, .8) 75%, transparent 80%), linear-gradient(#2f6fe0, #9fe3ff 55%, #7cc56b 55%); }
 .lk-dots { background: radial-gradient(circle, rgba(29, 37, 69, .55) 1.4px, transparent 1.8px) 0 0 / 5px 5px, linear-gradient(#a6e0ff 0 55%, #94cf86 55%); }
 .lk-pixel { background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 7px), repeating-linear-gradient(rgba(0, 0, 0, .12) 0 1px, transparent 1px 7px), linear-gradient(#8fd8ff 0 49%, #6db35c 49%); }
 .lk-crt { background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, .28) 2px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .45)), linear-gradient(#8fd8ff 0 55%, #7cc56b 55%); border-radius: 12px; }
