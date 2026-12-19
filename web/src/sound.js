@@ -18,6 +18,7 @@ function bed(type, freq, q) {   // a looping filtered-noise layer with its own v
   src.connect(f); f.connect(g); g.connect(master); src.start();
   return { g, f };
 }
+let unlocking = false;
 function start() {
   if (ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -78,7 +79,10 @@ export const sound = {
   setEnabled(v) { enabled = v; if (v) start(); if (ctx) { if (v && ctx.state === 'suspended') ctx.resume(); set(master.gain, v ? volume : 0, 0.3); } },
   setVolume(v) { volume = v; if (ctx && enabled) set(master.gain, v, 0.1); },
   // the first tap anywhere unlocks audio
-  unlock() { if (enabled) { start(); if (ctx.state === 'suspended') ctx.resume(); set(master.gain, volume, 0.3); } },
+  // done just after the tap has been drawn (opening the audio device and making the noise is slow, and doing it inside
+  // the tap held up whatever was tapped first); the tap still counts as the gesture that lets sound play
+  unlock() { if (!enabled || unlocking || (ctx && ctx.state === 'running')) return; unlocking = true;
+    requestAnimationFrame(() => setTimeout(() => { unlocking = false; if (!enabled) return; start(); if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); set(master.gain, volume, 0.3); }, 0)); },
   // called every frame with how much of each weather there is (0..1)
   update(dt, w) {
     if (!ctx || !enabled) return;

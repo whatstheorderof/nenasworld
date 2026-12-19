@@ -724,6 +724,10 @@ for (const k of ['labels', 'bubbles', 'volume', 'calm', 'look']) applySettings(k
 sound.setVolume(settings.volume);
 if (settings.sound) sound.setEnabled(true);
 const unlock = () => { sound.unlock(); }; addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+// taps on the page's buttons and panels (not the 3D view) mark the next frame to be skipped, for a quick response
+var uiTap = false;
+addEventListener('pointerdown', e => { if (e.target !== canvas && e.target.closest?.('button, a, input, select, label, [role=radio], [role=dialog], .need')) uiTap = true; }, true);
+addEventListener('keydown', e => { if (e.target !== document.body && e.target !== canvas) uiTap = true; }, true);
 
 // ---- chat log -------------------------------------------------------------------------------
 function renderChat() {
@@ -1105,7 +1109,7 @@ function frame() {
     $('underwater').classList.toggle('on', !!under);
     if (under) { const lum = scene.background?.isColor ? Math.min(1, 0.35 + scene.background.r + scene.background.g) : 1; scene.fog.color.set(0x1f8fa8).multiplyScalar(Math.min(1, lum)); scene.fog.near = 1; scene.fog.far = 34; } }
   if (chartOpen()) { const d = camera.getWorldDirection(new THREE.Vector3()); updateChart({ cam: freeCam ? { x: camera.position.x, z: camera.position.z, yaw: Math.atan2(d.x, d.z) } : null }); }
-  composer.render();
+  if (uiTap) uiTap = false; else composer.render();   // right after a tap on a button, skip one 3D frame so the button answers at once
 
   bubble.hidden = true;
   placeBubbles(settings.bubbles ? talkers(pos) : []);
