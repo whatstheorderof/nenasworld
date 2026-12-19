@@ -848,6 +848,17 @@ whenK(() => {
   if (b) { let ropeMat = null;
     b.traverse(o => { if (!o.isMesh) return; const n = o.material.name;
       if (n === 'ex_rope') { ropeMat = o.material; o.visible = false; }
+      else if (n === 'ex_basket') {   // the modelled basket is a solid block: swap it for an open one she can stand inside
+        const W = 0.55, H = 0.8, T = 0.06, g = new THREE.Group(), inner = o.material.clone(); inner.color.multiplyScalar(0.62);
+        const slab = (w, h, d, x, y, z, m) => { const s = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); s.position.set(x, y, z); g.add(s); };
+        slab(W * 2, T, W * 2, 0, T / 2, 0, inner);                                   // the floor
+        for (const sgn of [1, -1]) { slab(W * 2, H, T, 0, H / 2, sgn * (W - T / 2), o.material); slab(T, H, W * 2 - T * 2, sgn * (W - T / 2), H / 2, 0, o.material); }
+        slab(W * 2 - T * 2.2, H - T, W * 2 - T * 2.2, 0, (H + T) / 2, 0, new THREE.MeshLambertMaterial({ color: inner.color, side: THREE.BackSide }));   // the darker wicker inside
+        o.visible = false; o.parent.add(g); g.position.copy(o.position); }
+      else if (n === 'ex_basket_rim') {   // the rim was a flat lid too: make it a frame round the top edge
+        const R = 0.61, w = 0.1, h = 0.12, g = new THREE.Group();
+        for (const sgn of [1, -1]) for (const along of [0, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(along ? w : R * 2, h, along ? R * 2 - w * 2 : w), o.material); m.position.set(along ? sgn * (R - w / 2) : 0, 0.82, along ? 0 : sgn * (R - w / 2)); g.add(m); }
+        o.visible = false; o.parent.add(g); g.position.copy(o.position); }
       else if (n === 'ex_brass') o.position.y = -0.7;   // the burner hangs lower, so the flame shows in the gap below the envelope's mouth   // the modelled ropes stop short of the basket: new ones are strung below
       else if (/^ex_(flag_pink|balloon_b|balloon_c)$/.test(n)) {   // the envelope glows from inside when the burner's on: brightest low down, fading to the crown
         const m = o.material.clone(); m.customProgramCacheKey = () => 'balloon-glow';
@@ -874,7 +885,7 @@ function voyagePose(act) {
   if (p < 0.1 || p > 0.9) {
     const u = p < 0.1 ? p / 0.1 : 1 - (p - 0.9) / 0.1, e = u * u * (3 - 2 * u), b = home.clone().lerp(land, e); b.y += Math.sin(e * Math.PI) * 45;
     const dir = p < 0.1 ? land.clone().sub(home) : home.clone().sub(land);
-    return { flying: true, balloon: b, pos: b.clone().add(new V3(0, 0.2, 0)), heading: Math.atan2(dir.x, dir.z), act: { ...act, ride: false, phase: 'doing', anim: 'lookup', flying: true }, isl, text: p < 0.1 ? `flying the balloon to ${isl.name}` : 'flying home in the balloon' };
+    return { flying: true, balloon: b, pos: b.clone().add(new V3(0, 0.85, 0)), heading: Math.atan2(dir.x, dir.z), act: { ...act, ride: false, phase: 'doing', anim: 'lookup', flying: true }, isl, text: p < 0.1 ? `flying the balloon to ${isl.name}` : 'flying home in the balloon' };
   }
   const stops = ['pad', ...(act.route || []), 'pad'], segs = stops.length - 1, x = (p - 0.1) / 0.8 * segs, i = Math.min(segs - 1, Math.floor(x)), f = x - i;
   const A = isleSpot(isl, stops[i]), B = isleSpot(isl, stops[i + 1]), walk = f < 0.3, w = walk ? f / 0.3 : 1;
@@ -1023,6 +1034,7 @@ function frame() {
   pos.lerp(goal, act.phase === 'walking' && vel.lengthSq() > 0 ? 1 - Math.exp(-dt * 14) : k);   // on the move: follow closely; settling: ease in
   let dh = heading - nena.root.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   nena.root.rotation.y += dh * k;
+  { const want = 1.45 * (Number(qs.get('size')) || 1) * (voy?.flying ? 0.72 : 1); nena.root.scale.setScalar(nena.root.scale.x + (want - nena.root.scale.x) * Math.min(1, dt * 8)); }   // smaller in the basket, so she fits inside it
   // her face: mood, weather, what she's doing and what just happened
   if (now?.say !== lastSay) { lastSay = now?.say; if (lastSay) talkUntil = elapsed + Math.min(2.5, 0.6 + lastSay.length * 0.04); }
   const f = feelings.compute(now && { ...now, weather: qs.get('weather') || now.weather }, elapsed, qs.get('feel') || window.__world?.feel);
