@@ -659,6 +659,49 @@ new MutationObserver(() => { const h = $('panel-body').querySelector('h2'); if (
   phone.addEventListener('change', () => setH(SNAP[snap], false)); }
 $('close').onclick = close;
 
+// ---- keeping her in view: if a lamp, tree or building stands between the camera and Nena, the camera glides round
+// her to the nearest clear angle. It leaves you alone for a few seconds after you move the camera yourself.
+let camTouched = 0, occluders = [], occAt = -1e9, occCheck = 0, occTurn = 0;
+const occRay = new THREE.Raycaster(), occFrom = new THREE.Vector3(), occTo = new THREE.Vector3();
+controls.addEventListener('start', () => { camTouched = performance.now(); occTurn = 0; });
+canvas.addEventListener('wheel', () => { camTouched = performance.now(); occTurn = 0; }, { passive: true });
+function gatherOccluders() {   // solid things worth looking round: not the ground, sea, sky, clouds, grass or Nena herself
+  const list = [], skip = new Set(); nena.root.traverse(o => skip.add(o));
+  scene.traverse(o => {
+    if (!(o.isMesh || o.isInstancedMesh) || skip.has(o) || o.userData.noOcclude) return;
+    for (let q = o; q; q = q.parent) if (!q.visible) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m || (m.transparent && m.opacity < 0.6) || m.side === THREE.BackSide || m.isShaderMaterial) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const r = o.geometry.boundingSphere.radius * o.getWorldScale(occTo).x;
+    if (r > 28 || r < 0.35) return;   // the island and the sea are too big; petals and pebbles too small
+    list.push(o); });
+  return list;
+}
+function blocked(cam, at) {   // three lines from the camera to her: middle, and a little either side
+  let hits = 0;
+  for (const side of [0, -0.45, 0.45]) {
+    occTo.copy(at); if (side) { occFrom.subVectors(at, cam).cross(UP).setLength(side); occTo.add(occFrom); }
+    occFrom.copy(cam); const dir = occTo.clone().sub(occFrom), len = dir.length() - 0.9;   // stop short of her
+    occRay.set(occFrom, dir.normalize()); occRay.far = Math.max(0.1, len); occRay.near = 0.3;
+    if (occRay.intersectObjects(occluders, false).length) { if (!side) return true; hits++; } }
+  return hits >= 2;
+}
+function keepInView(dt) {
+  const now = performance.now();
+  if (occTurn) { const step = occTurn * Math.min(1, dt * 1.8); occTurn -= step;
+    const off = camera.position.clone().sub(controls.target).applyAxisAngle(UP, step); camera.position.copy(controls.target).add(off);
+    if (Math.abs(occTurn) < 0.002) occTurn = 0; return; }
+  if (now - camTouched < 3500 || keys.size || view === 'drift' || (occCheck -= dt) > 0) return;
+  occCheck = 0.4;
+  if (now - occAt > 15000) { occluders = gatherOccluders(); occAt = now; }   // things load and come and go, so look again now and then
+  const at = controls.target, off = camera.position.clone().sub(at);
+  if (!blocked(camera.position, at)) return;
+  for (const deg of [25, -25, 45, -45, 70, -70, 100, -100, 140, -140]) {
+    const a = deg * Math.PI / 180, cand = at.clone().add(off.clone().applyAxisAngle(UP, a));
+    if (!blocked(cand, at)) { occTurn = a; return; } }
+}
+
 // ---- camera: follow her, or roam free ----------------------------------------------
 let freeCam = false, view = 'follow';
 const UP = new THREE.Vector3(0, 1, 0);
@@ -895,7 +938,7 @@ function voyagePose(act) {
 }
 
 // ---- speech and thought bubbles: one crisp layer over the scene for everyone who talks or thinks ----
-const bubbleLayer = document.createElement('div'); bubbleLayer.id = 'bubbles'; document.body.appendChild(bubbleLayer);
+const bubbleLayer = document.createElement('div'); bubbleLayer.id = 'bubbles'; ($('world-view') || document.body).appendChild(bubbleLayer);   // inside the island's landmark
 const bubbles = new Map(), chatter = new Map();
 let lastThought = '', thoughtUntil = 0, curAct = null;
 const THINKS = { lie: ['so warm.', 'mm. sun.', 'five more minutes.'], sit: ['nice and quiet here.', 'i wonder what nena is up to.', 'hm.'], jog: ['left, right, left.', 'one more lap!', 'puff puff.'], jump: ['and up!', 'nine... ten...'],
@@ -1114,6 +1157,7 @@ function frame() {
       off.y += (want * (view === 'close' ? 0.32 : 0.42) - off.y) * e;
       if (view === 'drift' && !keys.size && !settings.calm) off.applyAxisAngle(UP, dt * 0.12);
       camera.position.copy(controls.target).add(off); }
+    keepInView(dt);
   }
   cloudFade.uCamPos.value.copy(camera.position);
   if (walk?.on) walk.update(dt); else controls.update();

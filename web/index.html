@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
-  <canvas id="scene"></canvas>
+  <main id="world-view" aria-label="Nena's island"><canvas id="scene" role="img" aria-label="Nena's floating island, live. Her status and what she is doing are in the card, and the phone has her diary."></canvas></main>
   <div id="underwater" aria-hidden="true"></div>
   <div id="loading" role="status" hidden><span>Building the island…</span><b><i></i></b></div>
   <div id="bubble" hidden></div>
@@ -78,11 +78,11 @@
     <button data-panel="leave" class="primary">Leave her something</button>
   </nav>
 
-  <aside id="panel" class="card" role="dialog" hidden>
+  <div id="panel" class="card" role="dialog" hidden>
     <div id="grab" aria-hidden="true"><i></i></div>
     <button id="close" aria-label="Close">×</button>
     <div id="panel-body"></div>
-  </aside>
+  </div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

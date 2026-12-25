@@ -10,7 +10,7 @@ const noise = (() => { const c = document.createElement('canvas'); c.width = c.h
   for (let i = 0; i < d.data.length; i += 4) { const v = 200 + Math.random() * 55; d.data[i] = v; d.data[i + 1] = v * 0.9; d.data[i + 2] = v * 0.7; d.data[i + 3] = Math.random() * 26; } g.putImageData(d, 0, 0); return c; })();
 
 function build() {
-  root = document.createElement('div'); root.id = 'chart'; root.hidden = true;
+  root = document.createElement('div'); root.id = 'chart'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Sea chart');
   root.innerHTML = `
   <div class="chart-frame">
     <div class="chart-map"><canvas></canvas>

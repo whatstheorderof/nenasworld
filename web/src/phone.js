@@ -48,7 +48,7 @@ export function initPhone(api) {
       <h2 id="ph-title">Phone</h2>
       <div class="ph-home"><div class="ph-grid">${APPS.map(([id, name, c]) => `<button type="button" class="ph-app" data-app="${id}" style="--c:${c}"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">${G[id]}</svg>${id === 'chat' ? '<i class="ph-dot" hidden></i>' : ''}</span><span class="lbl">${name}</span></button>`).join('')}</div></div>
       <div class="ph-sub" hidden><button type="button" class="ph-back" aria-label="Back to the apps">‹ Back</button><div class="ph-subbody"></div></div>
-    </div><button type="button" class="ph-close" aria-label="Put the phone away">Put away</button></div>`;
+    </div><button type="button" class="ph-close" aria-label="Put away the phone">Put away</button></div>`;
   document.body.append(btn, ph);
   const title = ph.querySelector('#ph-title'), home = ph.querySelector('.ph-home'), sub = ph.querySelector('.ph-sub'), subBody = ph.querySelector('.ph-subbody');
   let lastFocus = null;

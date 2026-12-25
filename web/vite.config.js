@@ -6,6 +6,9 @@ const site = () => (process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTI
 
 export default defineConfig({
   server: { fs: { allow: ['..'] } },
-  build: { rollupOptions: { input: { main: 'index.html', world: 'world.html' } } },   // world.html: the world diary for her creator
+  build: { chunkSizeWarningLimit: 800,
+    rollupOptions: { input: { main: 'index.html', world: 'world.html' },   // world.html: the world diary for her creator
+      // three.js in a file of its own: it rarely changes, so returning visitors keep it cached when the game's code does
+      output: { manualChunks: id => (id.includes('node_modules/three') ? 'three' : undefined) } } },
   plugins: [{ name: 'site-url', transformIndexHtml: html => html.replaceAll('%SITE_URL%', site()) }],
 });

@@ -116,7 +116,7 @@ export class World {
   // ---- 20Hz tick -------------------------------------------------------
   tick(dt) {
     const asleep = this.activity?.action === 'sleep' && this.activity.phase === 'doing';
-    for (const k of NEEDS) this.needs[k] = clamp01(this.needs[k] - DRAIN[k] * dt / this.k * (asleep ? 0.3 : 1));
+    for (const k of NEEDS) this.needs[k] = clamp01(this.needs[k] + (asleep && k === 'energy' ? DRAIN[k] * dt / this.k : -DRAIN[k] * dt / this.k * (asleep ? 0.3 : 1)));   // asleep: energy builds, everything else ebbs slowly
     this.lift *= Math.exp(-dt / 120);
     this.dailySpots();
 
@@ -138,7 +138,9 @@ export class World {
     } else {
       const def = ACTIONS[a.action];
       if (a.ref && def.target === 'npc') { const n = this.npcs.find(x => x.name === a.ref); if (n) { this.heading = Math.atan2(n.x - this.pos.x, n.z - this.pos.z); n.heading = this.heading + Math.PI; } }
-      for (const [k, total] of Object.entries(def.effects)) this.needs[k] = clamp01(this.needs[k] + (total / def.dur) * dt / (total < 0 && a.action !== 'sleep' ? this.k : 1));   // costs stretch with the day, like hunger
+      a.spent = (a.spent || 0) + dt;
+      if (a.spent <= def.dur)   // an activity's effects last its length; when sleep runs on till morning, only the slow night-time drain carries on
+        for (const [k, total] of Object.entries(def.effects)) this.needs[k] = clamp01(this.needs[k] + (total / def.dur) * dt / (total < 0 && a.action !== 'sleep' ? this.k : 1));   // costs stretch with the day, like hunger
       a.left -= dt;
       const deep = this.deepNight;   // at night she sleeps on till morning, however rested she is
       if (a.action === 'sleep' && deep) a.left = Math.max(a.left, 1);

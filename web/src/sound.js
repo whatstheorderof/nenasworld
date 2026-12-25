@@ -81,7 +81,9 @@ export const sound = {
   // the first tap anywhere unlocks audio
   // done just after the tap has been drawn (opening the audio device and making the noise is slow, and doing it inside
   // the tap held up whatever was tapped first); the tap still counts as the gesture that lets sound play
-  unlock() { if (!enabled || unlocking || (ctx && ctx.state === 'running')) return; unlocking = true;
+  unlock() { if (!enabled || unlocking || (ctx && ctx.state === 'running')) return;
+    if (ctx) { ctx.resume(); set(master.gain, volume, 0.3); return; }   // already made (Safari can refuse a deferred start): waking it is cheap, so do it in the tap
+    unlocking = true;
     requestAnimationFrame(() => setTimeout(() => { unlocking = false; if (!enabled) return; start(); if (!ctx) return; if (ctx.state === 'suspended') ctx.resume(); set(master.gain, volume, 0.3); }, 0)); },
   // called every frame with how much of each weather there is (0..1)
   update(dt, w) {

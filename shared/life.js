@@ -48,6 +48,7 @@ export class Life {
   sellable() { return this.spare().reduce((t, [, n, v]) => t + n * v, 0); }
   craftable() { return Object.entries(RECIPES).filter(([, need]) => Object.entries(need).every(([k, n]) => this.count(k) >= n)).map(([k]) => k); }
   decorHeld() { return Object.keys(RECIPES).filter(k => this.count(k) > 0); }
+  craftsOn(day) { const c = this.s.crafted; return c && c.day === day ? c.n : 0; }   // a few builds a day, so what she puts out stays put a while
   giftable() { return this.count('gift') > 0 || this.count('fruit') > 0 || this.count('shell') > 0; }
   fruitReady(day) { return this.s.shaken !== day; }
   unownedClothes() { const l = this.s.look; return (SCARVES.length - l.scarves.length) + (HATS.length - (l.hats || [0]).length) + (GLASSES.length - (l.glasses_owned || [0]).length); }
@@ -119,7 +120,7 @@ export class Life {
       case 'buy_turnips': { const price = rint(90, 110), n = Math.floor(Math.min(s.coins, 600) / price); if (!n) return null; s.coins -= n * price; s.turnips = { n, paid: price }; return { text: `bought ${n} turnips at ${price} coins each`, remember: `i bought turnips at ${price}. sell them before the week ends.` }; }
       case 'sell_turnips': { const t = s.turnips, got = t.n * s.turnipPrice, diff = got - t.n * t.paid; s.coins += got; s.turnips = { n: 0, paid: 0 };
         return { text: `sold ${t.n} turnips at ${s.turnipPrice} each, ${diff >= 0 ? `${diff} coins up` : `${-diff} coins down`}`, say: diff >= 0 ? 'turnips paid off.' : 'never trust a turnip.', lift: diff >= 0 ? 0.4 : -0.3 }; }
-      case 'craft': { const can = this.craftable(); if (!can.length) return null; const k = pick(can); for (const [m, n] of Object.entries(RECIPES[k])) this.add(m, -n); this.add(k); return { text: `built ${an(k)}`, say: `${an(k)}. i made that.`, lift: 0.25 }; }
+      case 'craft': { const can = this.craftable(); if (!can.length) return null; const k = pick(can); for (const [m, n] of Object.entries(RECIPES[k])) this.add(m, -n); this.add(k); s.crafted = { day, n: this.craftsOn(day) + 1 }; return { text: `built ${an(k)}`, say: `${an(k)}. i made that.`, lift: 0.25 }; }
       case 'decorate': { const k = this.decorHeld()[0]; if (!k || !a.at) return null; this.add(k, -1); this.place(k, a.at, day); return { text: `put the ${k} out on the island`, remember: `i put ${an(k)} out where everyone can see it`, lift: 0.2 }; }
       case 'plant_flowers': { if (!a.at) return null; this.add('flower seeds', -1); const col = pick(['red', 'yellow', 'white']); const near = this.patches().length && Math.random() < 0.7 ? freeNear(pick(this.patches()), s.decor) : null;   // she likes to plant them in clumps
         this.place('flowers', near || a.at, day, col); if (!s.blooms.includes(col)) s.blooms.push(col); return { text: `planted a patch of ${col} flowers` }; }

@@ -340,7 +340,7 @@ details.advanced[open] > summary::before { transform: rotate(90deg); }
 #guide { position: fixed; inset: 0; z-index: 20; }
 #guide .g-ring { position: fixed; border-radius: 18px; box-shadow: 0 0 0 4px var(--orange), 0 0 0 9999px rgba(20, 26, 52, .55); transition: all .3s ease; pointer-events: none; }
 #guide .g-card { position: fixed; padding: 16px 18px 14px; transition: left .3s ease, top .3s ease; }
-#guide .g-step { margin: 0; font-size: 12px; font-weight: 800; color: var(--orange); letter-spacing: .04em; text-transform: uppercase; }
+#guide .g-step { margin: 0; font-size: 12px; font-weight: 800; color: #b04510; letter-spacing: .04em; text-transform: uppercase; }
 #guide h2 { margin: 2px 0 6px; font-size: 20px; font-weight: 900; }
 #guide .g-text { margin: 0 0 12px; font-size: 14px; font-weight: 600; line-height: 1.45; }
 #guide .g-row { display: flex; justify-content: space-between; gap: 10px; }
@@ -390,7 +390,7 @@ body.calm .confetti { display: none; }
 
 html, body { touch-action: manipulation; overscroll-behavior: none; }
 #scene { touch-action: none; }
-.chart-fly { margin: 2px 0 8px; font: inherit; font-weight: 800; font-size: 14px; color: #fff; background: var(--orange-fill); border: 3px solid #4a3220; border-radius: 12px; padding: 6px 14px; box-shadow: 0 3px 0 #4a3220; cursor: pointer; }
+.chart-fly { margin: 2px 0 8px; font: inherit; font-weight: 800; font-size: 14px; color: #fff; background: #a8420f; border: 3px solid #4a3220; border-radius: 12px; padding: 6px 14px; box-shadow: 0 3px 0 #4a3220; cursor: pointer; }
 #back-nena { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 5; font: inherit; font-weight: 900; font-size: 15px; color: #fff; background: var(--orange-fill); border: 3px solid var(--line); border-radius: 14px; padding: 9px 18px; box-shadow: 0 4px 0 var(--line); cursor: pointer; }
 #back-nena[hidden] { display: none; }
 

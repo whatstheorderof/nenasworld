@@ -199,7 +199,7 @@ export const ACTIONS = {
   buy_turnips: A('buying turnips', 'shop', 25, { wonder: 0.15 }, 'stand', c => c.cal.weekday === 0 && c.hour < 12 && c.life.s.coins >= 100 && !c.life.s.turnips.n, 'the turnip seller is here this morning', ['turnips. everyone says buy low.']),
   sell_turnips: A('selling her turnips', 'shop', 25, { joy: 0.3 }, 'stand', c => c.life.s.turnips.n > 0 && (c.life.s.turnipPrice > c.life.s.turnips.paid * 1.15 || c.cal.weekday === 6), 'turnip prices look good (or they are about to spoil)', ['the turnip price is up. now.']),
   // making and island design
-  craft:      A('building something at the workbench', 'shop', 55, { joy: 0.3, calm: 0.15, energy: -0.08 }, 'flap', c => c.life.craftable().length > 0, 'she has enough materials to build something', ['i have the pieces. time to make it.']),
+  craft:      A('building something at the workbench', 'shop', 55, { joy: 0.3, calm: 0.15, energy: -0.08 }, 'flap', c => c.life.craftable().length > 0 && c.life.craftsOn(c.dayN) < 3, 'she has enough materials to build something', ['i have the pieces. time to make it.']),
   decorate:   A('putting something out on the island', '@free', 30, { joy: 0.35, calm: 0.1 }, 'flap', c => c.life.decorHeld().length > 0, 'she is carrying something she built', ['this spot needs something.']),
   plant_flowers: A('planting flowers', '@free', 30, { calm: 0.3, joy: 0.15 }, 'peck', c => c.life.count('flower seeds') > 0 && c.cal.season !== 3, 'she has seeds', ['seeds do nothing in a pocket.']),
   plant_tree: A('planting a tree', '@free', 35, { calm: 0.25, joy: 0.2 }, 'dig', c => c.life.count('sapling') > 0 && c.cal.season !== 3, 'she has a sapling', ['a tree here. it will take a while.']),
