@@ -98,6 +98,7 @@ export const BLOOM_ISLE = { id: 'bloom', name: 'Bluebell', a: 5.6, r: 180, y: 3,
   props: [[9.4, 3.9, 1.7], [-8.6, 2.7, 1.6], [-3.2, -8.3, 0.7], [-5.4, -7.1, 0.9]] };
 export const townPos = t => ({ x: Math.cos(t.a) * t.r, z: Math.sin(t.a) * t.r });
 // Little islands out past the foam that she rows to.
+export const CABIN_FACE = 0.35;   // which way her cabin looks: out to the side, so you can see the door and Nena on the step
 export const ISLETS = [
   { name: 'Blossom Islet', a: 0.3, r: 30 * K + 24, gives: ['blossom petals', 'fruit', 'stick'] },
   { name: 'Stone Islet', a: 0.95, r: 30 * K + 28, gives: ['stone', 'ore', 'clay'] },

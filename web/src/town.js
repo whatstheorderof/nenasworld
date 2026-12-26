@@ -3,8 +3,9 @@
 // Blender (kit.js) replace them as soon as they load. Positions come from shared/world.js
 // so the mind and the picture agree.
 import { softLight } from './lights.js';
+import { loadModel } from './models.js';
 import * as THREE from 'three';
-import { PLACES, WORLD, RIVER, BEACH, NEIGHBOURS, ORCHARD_TREES, WOODLOT, ISLETS, BIG_ROCK, CLOCK, isletPos, site, PATHS, SQUARE, SQUARE_SEATS, BOARD, FLAG, RING, OBSTACLES, BALLOON, onPath, STREAM, STREAM_A, nearRiver as riverBand } from '../../shared/world.js';
+import { PLACES, WORLD, CABIN_FACE, RIVER, BEACH, NEIGHBOURS, ORCHARD_TREES, WOODLOT, ISLETS, BIG_ROCK, CLOCK, isletPos, site, PATHS, SQUARE, SQUARE_SEATS, BOARD, FLAG, RING, OBSTACLES, BALLOON, onPath, STREAM, STREAM_A, nearRiver as riverBand } from '../../shared/world.js';
 import { drawPicture } from './art.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pastel } from './palette.js';
@@ -386,11 +387,13 @@ export function buildTown() {
     building(g, 'Campsite', { glow_fire: glow(0xff8a1f, 0xffb45a) }, 'CAMP', [1.2, 0.34], { bg: '#f4eee2', fg: '#c45a7a' }, 'none'); }
 
   // ---- islets out at sea that she rows to ------------------------------------------------
+  const isletTrees = [];
   const isletBoats = ISLETS.map((isl, i) => {
     const p = isletPos(i), g = new THREE.Group(); g.position.set(p.x, -0.3, p.z); town.add(g);
     mesh(new THREE.CylinderGeometry(5.2, 5.8, 0.5, 9), flat(P.sand), 0, 0.1, 0, g); mesh(new THREE.CylinderGeometry(3.6, 4.2, 0.4, 8), flat(i === 1 ? P.rock : P.grass), 0, 0.42, 0, g);
     mesh(new THREE.CylinderGeometry(4.6, 2.5, 3.5, 7), flat(P.rockDark), 0, -2.0, 0, g);
-    if (i === 0) for (const [x, z, st, sc] of [[-1.4, 0.6, 2, 0.6], [1.5, -1.1, 1, 0.75], [1.4, 1.7, 0, 0.9]]) { const t = makeTree(st, 'cherry'); t.position.set(x, 0.62, z); t.rotation.y = x * 2; t.scale.setScalar(sc); g.add(t); }
+    if (i === 0) g.name = 'cabin-islet';
+    if (i === 0) for (const [x, z, st, sc] of [[-1.4, 0.6, 2, 0.6], [1.5, -1.1, 1, 0.75], [1.4, 1.7, 0, 0.9]]) { const t = makeTree(st, 'cherry'); t.position.set(x, 0.62, z); t.rotation.y = x * 2; t.scale.setScalar(sc); g.add(t); isletTrees.push(t); }
     if (i === 2) { const t = makeTree(1, 'oak'); t.position.set(-2.4, 0.62, -1.6); t.scale.setScalar(0.7); g.add(t); }
     if (i === 1) { for (const [x, z, sc] of [[-1, 0.5, 1.3], [1.3, -0.8, 0.9], [0.4, 1.6, 0.6]]) { const m = mesh(new THREE.DodecahedronGeometry(sc, 0), flat(x > 0 ? P.rock : P.rockDark), x, 0.6 + sc * 0.5, z, g); m.scale.y = 0.8; } mesh(new THREE.DodecahedronGeometry(0.3, 0), glow(0xffe08a, 0xffd93b), -0.3, 1.9, 0.9, g); }
     if (i === 2) for (const [x, z, sc] of [[-1.2, 0.4, 1.4], [1.1, -0.9, 1], [0.6, 1.5, 0.7]]) { mesh(new THREE.CylinderGeometry(0.22 * sc, 0.3 * sc, 1.3 * sc, 6), flat(0xfff1d6), x, 0.62 + 0.65 * sc, z, g); mesh(new THREE.CylinderGeometry(0.3 * sc, 1.0 * sc, 0.6 * sc, 8), flat([0xe8452c, 0x6a2fc4, 0xff8a1f][Math.round(sc * 10) % 3]), x, 0.62 + 1.5 * sc, z, g); }
@@ -533,11 +536,12 @@ export function buildTown() {
   { const g = at('cookie'), simple = new THREE.Group(); g.add(simple);
     box(5.2, 3.6, 3.6, 0xd9a3b4, 0, 2.2, 0, simple); box(5.8, 0.4, 4.1, 0x9cc9b8, 0, 4.2, 0, simple);
     mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.24, 12), flat(0xa8794a), 0, 5.4, -1.4, simple).rotation.x = Math.PI / 2;
-    building(g, 'CookieShop', {}, 'Cookie Shop', [3.22, 0.56], { bg: '#f4eee2', fg: '#c45a7a' }); }
+    building(g, 'CookieShop', {}, 'Cookie Shop', [3.22, 0.56], { bg: '#f4eee2', fg: '#c45a7a' });
+    (town.userData.doors ||= {}).cookie = { group: g, at: new THREE.Vector3(0, 0, 2.0), out: new THREE.Vector3(0, 0, 3.5) }; }
 
   // ---- cinema ------------------------------------------------------------
   const marquee = [];
-  { const g = at('cinema');
+  { const g = at('cinema'); (town.userData.doors ||= {}).cinema = { group: g, at: new THREE.Vector3(0, 0, 2.6), out: new THREE.Vector3(0, 0, 4.6) };
     box(7, 4.4, 5, 0x5a3fb8, 0, 2.2, 0, g);
     box(7.4, 0.5, 5.4, 0x3c2a86, 0, 4.6, 0, g);
     box(5.6, 0.4, 1.8, 0xe8452c, 0, 2.7, 3.2, g);                                       // canopy
@@ -924,6 +928,18 @@ export function buildTown() {
   }
   function setHouse(look, level) { const l = HOUSE_LOOKS[look] || HOUSE_LOOKS[0]; house.wall.color.set(pastel(l.wall)); house.roof.color.set(pastel(l.roof)); house.extras[0].visible = level >= 2; house.extras[1].visible = level >= 3; }
   function setIsland(flag, painterIn, crops) { flagMat.color.set(pastel(FLAGS[flag] ?? FLAGS[0])); painter.visible = !!painterIn; cropStages.forEach((c, i) => { c.visible = crops === i + 1; }); }
+  // what she saved up for (shared/data.js GOALS): her sailing boat, on the beach or moored at an islet, and the cabin
+  const owns = {}; let extras = null;
+  function setOwned(o = {}) {
+    if (!(o.boat && !owns.boat) && !(o.cabin && !owns.cabin)) return;
+    extras ||= new Promise((ok, no) => loadModel('extras', ok, undefined, e => { extras = null; no(e); }));
+    extras.then(gltf => {
+      const model = n => { const m = gltf.scene.getObjectByName(n).clone(true); m.traverse(x => { if (x.isMesh) x.material = /^glow_/.test(x.material.name) ? glow(0xffd98a, 0xfff1cf) : new THREE.MeshLambertMaterial({ color: x.material.color, flatShading: true, side: THREE.DoubleSide }); }); return m; };
+      if (o.boat && !owns.boat) { owns.boat = true; for (const b of [beachBoat, ...isletBoats]) { b.clear(); const m = model('SailBoat'); m.scale.setScalar(1.15); m.position.y = b === beachBoat ? 0.3 : 0.1; if (b === beachBoat) m.rotation.z = 0.07; b.add(m); } }
+      if (o.cabin && !owns.cabin) { owns.cabin = true; const g = town.getObjectByName('cabin-islet'); if (!g) return; isletTrees.forEach((t, i) => { const a = CABIN_FACE + [1.75, -1.9, 3.0][i]; t.position.x = Math.sin(a) * 3.2; t.position.z = Math.cos(a) * 3.2; });
+        const m = model('Cabin'); m.position.y = 0.6; m.rotation.y = CABIN_FACE; g.add(m); }
+    }).catch(e => console.warn('[extras]', e));
+  }
   function setAway(islet) { isletBoats.forEach((b, i) => { b.visible = islet === i; }); beachBoat.visible = islet == null; }
   function setEvent(show) { festival.visible = !!show; lanternsG.visible = show === 'lanterns'; }
   setHouse(0, 1);
@@ -975,5 +991,5 @@ export function buildTown() {
       const bow = mesh(new THREE.TorusGeometry(0.06, 0.025, 5, 8), flat(b), 0, sz / 2 + 0.04, 0, g); bow.rotation.x = Math.PI / 2; keep.add(g); }
   }
 
-  return { town, woodlot, board, setKeepsakes, setEasel, setLights, setWind, setNight, setSeason, setHouse, setEvent, setIsland, setAway, setClock, setObservatory, pond, flag: town.userData.flag };
+  return { town, woodlot, board, setKeepsakes, setEasel, setLights, setWind, setNight, setSeason, setHouse, setEvent, setIsland, setAway, setOwned, setClock, setObservatory, pond, flag: town.userData.flag };
 }

@@ -6,11 +6,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { crtPass, pixelPass, animePass } from './looks.js';
 import { initPhone, initCamera } from './phone.js';
+import { initCare } from './care.js';
 import { createLights } from './lights.js';
 import { createWalk } from './walk.js';
 import { createInteriors } from './interior.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { PLACES, NEEDS, ISLETS, WORLD, SKY_ISLANDS, TRIP_ISLES, LONE_ISLES, BALLOON, FORAGE, CAMPERS, TOWN_ISLANDS, NEIGHBOURS, isletPos, isleSpot, islePos, townPos, site, RIVER, RUIN_ISLE, BLOOM_ISLE } from '../../shared/world.js';
+import { WANTS } from '../../shared/care.js';
+import { PLACES, NEEDS, ISLETS, WORLD, CABIN_FACE, SKY_ISLANDS, TRIP_ISLES, LONE_ISLES, BALLOON, FORAGE, CAMPERS, TOWN_ISLANDS, NEIGHBOURS, isletPos, isleSpot, islePos, townPos, site, RIVER, RUIN_ISLE, BLOOM_ISLE } from '../../shared/world.js';
 import { kitModel as kitM, whenKit as whenK, flutter, snowCover } from './kit.js';
 import { showGuide, guideSeen } from './guide.js';
 import { report, setGpu } from './report.js';
@@ -381,6 +383,7 @@ function connect() {
     if (m.type === 'hello') { myId = m.you; feed.length = 0; feed.push(...m.feed); chatLog.length = 0; chatLog.push(...(m.chat || [])); apply(m.now, true); if (openPanel === 'chat') renderChat(); }
     if (m.type === 'chat') onChat(m.item);
     if (m.type === 'now') apply(m.now);
+    if (m.type === 'care') cared(m.r);
     if (m.type === 'feed') { feed.push(m.item); feelings.fromFeed(m.item); if (openPanel === 'feed') show('feed'); }
   };
   ws.onopen = () => { opened = true; fails = 0; socket = ws; ws.send(JSON.stringify({ type: 'hello', name: myName() })); if (local) { local.stop(); local = null; } $('offline').hidden = true; };
@@ -415,8 +418,29 @@ const clockText = h => { const hh = Math.floor(h) % 24, mm = String(Math.floor((
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 import { voice } from '../../shared/voice.js';
 
+// ---- looking after her (care.js, shared/care.js) ----
+let careT = 0, calledFor = 0; const TITLE = document.title;
+const doCare = (what, arg) => { if (local) cared(local.care(what, arg)); else if (socket?.readyState === 1) sendMind({ type: 'care', do: what, arg: arg || '' }); else careUI?.result({ ok: false, say: 'She cannot hear you just now. Try again in a moment.' }); };
+function cared(r) {
+  if (!r) return; careUI?.result(r);
+  if (r.ok) { careT = elapsed + 4; careFx(r.fx); if (r.feel) feelings.feel(r.feel, 4); sound[r.up ? 'stamp' : 'blip']?.(); if (!/^\(/.test(r.say)) nenaSays(r.say); if (local) apply(local.now()); }
+  else if (r.feel) { careT = elapsed + 3; feelings.feel(r.feel, 3); nenaSays(r.say); }
+  if (r.up && !careUI?.isOpen) toast(`You and Nena: ${r.up.name}. She has written you a letter.`);
+}
+const FX = { heart: ['💛', '💗'], food: ['✨', '🍴'], star: ['⭐', '✨'], bubble: ['🫧', '🫧', '💧'], moon: ['🌙', '💤'] };
+function careFx(kind) {   // little symbols floating up from where she is on the screen
+  if (!FX[kind] || settings.calm) return; const v = nena.root.position.clone(); v.y += 1.8; v.project(camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return;
+  for (let i = 0; i < 6; i++) { const e = document.createElement('i'); e.className = 'care-fx'; e.setAttribute('aria-hidden', 'true'); e.textContent = pickOf(FX[kind]); e.style.left = `${(v.x * 0.5 + 0.5) * innerWidth + (Math.random() - 0.5) * 90}px`; e.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight + (Math.random() - 0.5) * 40}px`; e.style.animationDelay = `${i * 0.12}s`; document.body.append(e); setTimeout(() => e.remove(), 2200); }
+}
+function careNews(n) {
+  const c = n.care; careUI?.update(c, n.needs, n.day, n.night); if (!c) return;
+  nena.setGrime(c.tidy < 0.18 ? 2 : c.tidy < 0.42 ? 1 : 0);
+  const w = WANTS[c.want?.kind] ? c.want : null; document.title = w && c.status !== 'away' ? `${w.kind === 'tuck' ? 'Nena needs tucking in' : `Nena would like ${WANTS[w.kind].label}`} · Nena's World` : TITLE;
+  if (w && w.id !== calledFor && c.status !== 'away') { calledFor = w.id; if (w.kind !== 'tuck') { nenaSays(w.say); sound.blip?.(); } }   // she calls once; the dot on the heart stays till you come
+}
+
 async function refreshLife() {
-  try { lifeData = local ? local.life() : await api('/api/life'); checkLetters(); noticeStamps(lifeData.stamps || []); dyn.setDecor(lifeData.decorList || [], now?.day || 1); town.setKeepsakes(lifeData.postcards || [], lifeData.items?.gift || 0); if (openPanel === 'things' || openPanel === 'makes') show(openPanel); } catch {}
+  try { lifeData = local ? local.life() : await api('/api/life'); checkLetters(); noticeStamps(lifeData.stamps || []); dyn.setDecor(lifeData.decorList || [], now?.day || 1); town.setOwned(qs.has('owned') ? { boat: 1, cabin: 1 } : lifeData.owned); town.setKeepsakes(lifeData.postcards || [], lifeData.items?.gift || 0); if (openPanel === 'things' || openPanel === 'makes') show(openPanel); } catch {}
 }
 function apply(n, snap) {
   now = n;
@@ -442,7 +466,7 @@ function apply(n, snap) {
   { const m = $('mind'); m.textContent = n.mind.local ? 'stand-in mind' : n.mind.model ? 'her own mind' : 'scripted mind'; m.className = n.mind.local ? 'standin' : n.mind.model ? 'live' : 'scripted';
     m.title = n.mind.local ? 'Her own mind is not online yet: a stand-in is running in your browser' : n.mind.model ? `Mind: ${n.mind.model} (last choice: ${n.mind.source})` : 'Scripted fallback: no model connected yet'; }
   for (const k of NEEDS) { const v = Math.round(n.needs[k] * 100); $(`need-${k}`).setAttribute('stroke-dashoffset', 100 - v); const b = $(`needbox-${k}`); b.title = `${cap(k)}: ${v}%`; b.setAttribute('aria-valuenow', v); b.setAttribute('aria-valuetext', `${v}%`); b.classList.toggle('low', v < 25); }
-  updateChart({ at: n.activity.action === 'boat_trip' && n.activity.phase === 'doing' && n.activity.islet != null ? isletPos(n.activity.islet) : n.activity.anim === 'voyage' && n.activity.phase === 'doing' ? (({ x, z }) => ({ x, z }))(nena.root.position) : n.pos, heading: n.heading, far: Object.keys(lifeData?.farVisited || {}) });
+  updateChart({ at: n.activity.anim === 'sail' && n.activity.phase === 'doing' && n.activity.islet != null ? isletPos(n.activity.islet) : n.activity.anim === 'voyage' && n.activity.phase === 'doing' ? (({ x, z }) => ({ x, z }))(nena.root.position) : n.pos, heading: n.heading, far: Object.keys(lifeData?.farVisited || {}) });
   town.flag.rotation.z = n.mail ? 0 : -1.4; town.flag.position.y = n.mail ? 1.5 : 1.25;
   nena.setScarf(SCARVES[n.look.scarf] ?? SCARVES[0]);
   // what she wears depends on the weather as well as her wardrobe
@@ -457,22 +481,24 @@ function apply(n, snap) {
   const vs = n.visitors || []; $('visitors').textContent = vs.length ? `${vs.length} visitor${vs.length > 1 ? 's' : ''} here${vs.length < 5 ? ': ' + vs.map(v => v.name).join(', ') : ''}. Double-click the ground to fly your gull there, or say hello in Chat.` : ''; $('visitors').hidden = !vs.length;
   town.setAway(n.activity.phase === 'doing' && n.activity.anim === 'sail' ? n.activity.islet ?? 0 : null);
   dyn.setSpots(n.spots || []);
+  careNews(n);
   if (n.lifeVersion !== lifeVersion) { lifeVersion = n.lifeVersion; refreshLife(); }
   if (lifeData?.drawings?.length) town.setEasel(lifeData.drawings[lifeData.drawings.length - 1]);
 }
 
 // ---- panels ------------------------------------------------------------------
 let openPanel = null;
+const letterKey = l => l.day + (l.k || 0) / 10;   // the letters about friendship (k) can share a day with the weekly one
 const lettersRead = () => { try { return Number(localStorage.getItem('nena-letters-read')) || 0; } catch { return 0; } };
 let letterSeen = null;
 function checkLetters() {   // a dot on the Letters app (and the phone) while there's one you haven't opened; a note when a new one arrives
   try { checkLettersNow(); } catch {}   // (the phone may not be made yet on the first update)
 }
 function checkLettersNow() {
-  const newest = lifeData?.letters?.[0]; const unread = !!newest && newest.day > lettersRead();
+  const newest = lifeData?.letters?.[0]; const unread = !!newest && letterKey(newest) > lettersRead();
   phone?.letterDot(unread); phone?.badge(unread || !$('chat-dot').hidden);
-  if (newest && letterSeen !== null && newest.day !== letterSeen && unread) toast('Nena wrote you a letter. It is in the phone, under Letters.');
-  if (newest) letterSeen = newest.day; else if (letterSeen === null) letterSeen = 0;
+  if (newest && letterSeen !== null && letterKey(newest) !== letterSeen && unread) toast('Nena wrote you a letter. It is in the phone, under Letters.');
+  if (newest) letterSeen = letterKey(newest); else if (letterSeen === null) letterSeen = 0;
 }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const myName = () => { let n = localStorage.getItem('nena-name'); if (!n) { const a = ['soft', 'quiet', 'brave', 'tiny', 'sunny', 'frosty'], b = ['Snow', 'Pebble', 'Fish', 'Star', 'Mitten', 'Wave']; n = a[Math.random() * 6 | 0] + b[Math.random() * 6 | 0] + (10 + Math.random() * 90 | 0); localStorage.setItem('nena-name', n); } return n; };
@@ -512,12 +538,12 @@ async function show(name) {
     if (name === 'letters') {   // her letters to you: one at the end of each week, and a first one after her first day
       const ls = lifeData?.letters || [], para = t => t.split('\n\n').map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
       const list = () => { body.innerHTML = `<h2>Letters</h2>` + (ls.length
-        ? `<p class="dim">Nena writes to you at the end of every week.</p><div class="letters">${ls.map((l, i) => `<button type="button" class="letter-card${l.day > lettersRead() ? ' new' : ''}" data-i="${i}"><span class="lc-top"><b>${esc(l.title)}</b><small>Day ${l.day}</small></span><span class="lc-peek">${esc((l.text.split('\n\n')[1] || '').slice(0, 96))}…</span></button>`).join('')}</div>`
+        ? `<p class="dim">Nena writes to you at the end of every week.</p><div class="letters">${ls.map((l, i) => `<button type="button" class="letter-card${letterKey(l) > lettersRead() ? ' new' : ''}" data-i="${i}"><span class="lc-top"><b>${esc(l.title)}</b><small>Day ${l.day}</small></span><span class="lc-peek">${esc((l.text.split('\n\n')[1] || '').slice(0, 96))}…</span></button>`).join('')}</div>`
         : `<p>No letters yet.</p><p class="dim">Nena writes her first letter after her first full day on the island, and then one at the end of every week.</p>`);
         for (const c of body.querySelectorAll('.letter-card')) c.onclick = () => read(ls[+c.dataset.i]); };
       const read = l => { body.innerHTML = `<button type="button" class="inline" id="letters-back">‹ All letters</button><article class="letter-paper" aria-label="${esc(l.title)}"><h2>${esc(l.title)}</h2><small>Day ${l.day}</small>${para(l.text)}</article>`;
         $('letters-back').onclick = () => { list(); body.querySelector('.letter-card')?.focus(); }; $('letters-back').focus();
-        if (l.day > lettersRead()) { try { localStorage.setItem('nena-letters-read', String(Math.max(...ls.map(x => x.day)))); } catch {} } checkLetters(); };
+        if (letterKey(l) > lettersRead()) { try { localStorage.setItem('nena-letters-read', String(Math.max(...ls.map(letterKey)))); } catch {} } checkLetters(); };
       list(); return;
     }
     if (name === 'diary') {
@@ -553,6 +579,7 @@ async function show(name) {
       } else if (tab === 'home') {
         html = `<div class="home-card"><div class="house-lv">${[1, 2, 3].map(n => `<i class="${n <= l.house.level ? 'on' : ''}">${icon('house')}</i>`).join('')}</div><b>House level ${l.house.level} of 3</b>
             ${l.loan ? `<div class="meter"><i style="width:${l.house.paid / l.loan * 100}%"></i></div><small>${l.house.paid} of ${l.loan} coins paid toward the next</small>` : '<small>As big as it gets.</small>'}</div>
+          ${l.goal ? `<div class="home-card"><b>Saving up for ${esc(l.goal.name)}</b><div class="meter"><i style="width:${Math.min(100, l.goal.saved / l.goal.cost * 100)}%"></i></div><small>${l.goal.saved} of ${l.goal.cost} coins in the jar</small></div>` : ''}
           <div class="stat-grid">${[['coin', l.coins, 'coins'], ['cosiness', l.cosy, 'cosiness'], ['outside', l.decor, 'things placed outside'], ['photos', l.photos, 'photos taken'], ['rides', l.rides, 'robot rides'], ['stamps', l.stamps.length, 'stamps']].map(([i, v, t]) => `<div><span>${icon(i)}</span><b>${v}</b><small>${t}</small></div>`).join('')}</div>
           ${l.tune ? `<h3>Island tune</h3><div class="card-row">${icon('record')} ${esc(l.tune)}</div>` : ''}`;
       } else if (tab === 'travels') {
@@ -917,6 +944,8 @@ function showIsle(I, e) {
 const homeBall = new THREE.Sphere(new THREE.Vector3(0, -6, 0), WORLD.radius + 4), homeHit = new THREE.Vector3();
 canvas.addEventListener('pointerup', e => { if (walk?.on || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; if (clickableAt(e)) return;
   const I = isleAt(e), card = $('isle-card');
+  // a tap on Nena herself is a cuddle
+  { const at = nena.root.position.clone(); at.y += 1.1; pickRay.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera); if (pickRay.ray.distanceToPoint(at) < 1.1 && now?.care) { doCare('pet'); return; } }
   // her island in front wins (a quick test against a ball round it: testing every part of the town took long enough to make the page stutter)
   if (I) { const near = pickRay.ray.intersectSphere(homeBall, homeHit); if (!near || pickRay.ray.origin.distanceTo(homeHit) > I.t - I.r) { showIsle(I, e); return; } }
   if (card) card.hidden = true; }, true);
@@ -1077,7 +1106,7 @@ const greeting = () => { const h = now?.hour ?? 12;
     : ['Oh! Hello there.', "Hello! You're just my height.", 'Hi! I wondered who that was.', 'Oh, a visitor! Hello!']); };
 const HELLOS = ['Hello again!', 'I like having company.', 'Do you want to see the pond?', 'Shall we look for bugs later?', 'Watch this!', "You can stay as long as you like.", 'Mind the lagoon, it is cold.', 'Have you been up the lookout? There is a ladder.'];
 function hello() { if (!meet) return; meet.emote = pickOf(['heart', 'exclaim', 'heart']); meet.pop = elapsed + 2.2; meet.hop = elapsed + 0.7;
-  const doing = now?.activity?.phase === 'doing' && now.activity.label; nenaSays(doing && Math.random() < 0.3 ? `I'm ${doing}. Come and watch!` : pickOf(HELLOS)); sound.pop?.(); }
+  const doing = now?.activity?.phase === 'doing' && now.activity.label; nenaSays(doing && Math.random() < 0.3 ? `I'm ${doing}. Come and watch!` : pickOf(HELLOS)); sound.pop?.(); if (now?.care && local) { const r = local.care('pet'); if (r.ok) careFx('heart'); } }   // saying hello up close counts as a cuddle
 addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'e' || !walk?.on || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; if (door?.near) door.go(); else if (meet) hello(); });   // the woodlot tree she is chopping, and how far she got
 function frame() {
   const dt = Math.min(0.1, clock.getDelta()); elapsed += dt;
@@ -1101,6 +1130,7 @@ function frame() {
   if (doing && act.anim === 'swim') { swimT += dt * 0.55; goal.set(town.pond.x + Math.cos(swimT) * 5.5, 0.12, town.pond.z + Math.sin(swimT) * 5.5); heading = -swimT; }            // circles on the pond
   else if (doing && act.anim === 'dive') { swimT += dt * 0.5; const l = Math.hypot(target.x, target.z); goal.set(target.x / l * (WORLD.radius + 3.5) + Math.cos(swimT) * 2, 0, target.z / l * (WORLD.radius + 3.5) + Math.sin(swimT) * 2); heading = -swimT; }   // out in the sea
   else if (doing && act.anim === 'voyage' && (voy = voyagePose(act))) { goal.copy(voy.pos); heading = voy.heading; if (voy.flying || pos.distanceTo(goal) > 6) pos.copy(goal); }   // out on a big island
+  else if (doing && act.action === 'stay_cabin') { const ip = isletPos(act.islet ?? 0), a = CABIN_FACE; goal.set(ip.x + Math.sin(a) * 2.5, 0.35, ip.z + Math.cos(a) * 2.5); heading = a; if (pos.distanceTo(goal) > 12) pos.copy(goal); }   // on the step of her cabin
   else if (doing && act.anim === 'sail') { swimT += dt * 0.5; const ip = isletPos(act.islet ?? 0); goal.set(ip.x + Math.cos(swimT) * 1.6, 0.35, ip.z + Math.sin(swimT) * 1.6); heading = -swimT; if (pos.distanceTo(goal) > 12) pos.copy(goal); }   // ashore on a little island
   else if (doing && act.anim === 'chop' && (chopT = chopT && town.woodlot.standing().includes(chopT) ? chopT : town.woodlot.standing().sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z))[0] || null)) {
     // walk up to a standing woodlot tree and face it
@@ -1125,6 +1155,7 @@ function frame() {
   if (homeSpot) { goal.copy(homeSpot.pos); pos.copy(goal); heading = homeSpot.heading; nena.root.rotation.y = heading; }
   else if (wasHome) pos.copy(goal);   // you've gone out (or she has): back at the house at once, not gliding over from the room
   wasHome = !!homeSpot;
+  if (elapsed < careT && act.phase !== 'walking' && !voy && !homeSpot) heading = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);   // she turns to you while you're looking after her
   if (qs.has('face')) heading = Number(qs.get('face'));   // preview: which way she faces
   pos.lerp(goal, act.phase === 'walking' && vel.lengthSq() > 0 ? 1 - Math.exp(-dt * 14) : k);   // on the move: follow closely; settling: ease in
   let dh = heading - nena.root.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -1217,6 +1248,7 @@ function frame() {
     $('underwater').classList.toggle('on', !!under);
     if (under) { const lum = scene.background?.isColor ? Math.min(1, 0.35 + scene.background.r + scene.background.g) : 1; scene.fog.color.set(0x1f8fa8).multiplyScalar(Math.min(1, lum)); scene.fog.near = 1; scene.fog.far = 34; } }
   if (chartOpen()) { const d = camera.getWorldDirection(new THREE.Vector3()); updateChart({ cam: freeCam ? { x: camera.position.x, z: camera.position.z, yaw: Math.atan2(d.x, d.z) } : null }); }
+  if (interiors?.inside) { hemi.intensity *= interiors.dim; sun.intensity *= interiors.dim; }
   lights.update(dt, walk?.on ? camera.position : controls.target);
   if (uiTap) uiTap = false; else composer.render();   // right after a tap on a button, skip one 3D frame so the button answers at once
 
@@ -1226,7 +1258,7 @@ function frame() {
 }
 frame();
 balloon.userData.noWalk = true;
-window.__world = { qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
+window.__world = { qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, now: () => now, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
 
 // Phone tab row scrolls sideways: fade the right edge until you reach the end, so it's clear there's more
 { const nav = document.getElementById('nav');
@@ -1263,7 +1295,7 @@ const phone = initPhone({
   show: p => show(p), openChart: () => $('map-btn').click(), guide: () => { close(); tour(); }, shareView,
   toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam, setView, getView: () => view,
   LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); },
-  stampCount: () => (lifeData?.stamps || []).length, onOpen: () => camUI?.close(),
+  stampCount: () => (lifeData?.stamps || []).length, onOpen: () => { camUI?.close(); careUI?.close(); },
   bugbook: () => lifeData?.bugbook || {},
   bugs: () => Object.keys(SPECIES).filter(k => SPECIES[k].cat === 'bug').map(name => { const s = SPECIES[name], isl = TRIP_ISLES.find(i => i.id === s.isle);
     return { name, glow: s.glow, fact: s.fact, img: STICKER[name] ? `${import.meta.env.BASE_URL}stickers/${STICKER[name]}.png` : null, emoji: BUG_EMOJI[name] || '🐛',
@@ -1272,8 +1304,9 @@ const phone = initPhone({
 });
 // walking about yourself, at her height (walk.js), from the camera button beside the phone
 var walk = createWalk({ camera, controls, scene, renderer, keys, town, sound, nena, onChange: on => { if (on && freeCam) $('cam').click(); $('back-nena').hidden = !on && !freeCam; if (on) $('back-nena').hidden = true; } });
-var interiors = createInteriors({ scene, walk, town, sound, lights, collection: () => qs.has('fullmuseum') ? Object.entries(SPECIES).reduce((m, [k, v]) => ((m[v.cat] ||= []).push(k), m), {}) : lifeData?.museum, species: SPECIES })   // ?fullmuseum: preview every exhibit, wasHome = false;
+var interiors = createInteriors({ scene, walk, town, sound, lights, collection: () => qs.has('fullmuseum') ? Object.entries(SPECIES).reduce((m, [k, v]) => ((m[v.cat] ||= []).push(k), m), {}) : lifeData?.museum, species: SPECIES, watching: () => (now?.activity?.action === 'watch_film' ? now.activity.detail : null) })   // ?fullmuseum: preview every exhibit, wasHome = false;
 var camUI = initCamera({ toggleWalk: () => walk.toggle(), isWalking: () => walk.on, toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam,
   setView, getView: () => view, LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); }, shareView,
-  onOpen: () => phone.close(false) });
+  onOpen: () => { phone.close(false); careUI?.close(); } });
+var careUI = initCare({ send: doCare, sound: k => sound[k]?.(), onOpen: () => { phone.close(false); camUI?.close(); } });
 new MutationObserver(() => checkLetters()).observe($('chat-dot'), { attributes: true, attributeFilter: ['hidden'] });

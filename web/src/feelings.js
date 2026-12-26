@@ -46,6 +46,7 @@ export function makeFeelings() {
       if (a.action === 'give_gift') return 'love';
       if (['puddle_jump', 'fly_kite', 'ice_lolly'].includes(a.action)) return 'delighted';
     }
+    if (n.care?.ill) return 'worried';
     if (n.event && !inside) return 'delighted';
     if (!inside && w === 'heat') return 'hot';
     if (!inside && w === 'snow') return 'cold';

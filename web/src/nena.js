@@ -228,6 +228,10 @@ export function buildNena() {
   }
   // state: { phase:'walking'|'doing'|'idle', action }
   let lastAct = null, after = null, afterT = 0, gait = 0;
+  // mud, when nobody has washed her for a while: 0 clean, 1 needs a wash, 2 properly grubby
+  const mud = [], mudMat = new THREE.MeshLambertMaterial({ color: 0x8a5a3a, flatShading: true });
+  [[0.2, 0.62, 0.5], [-0.26, 0.9, 0.47], [0.05, 0.38, 0.5], [0.33, 1.02, 0.36], [-0.34, 0.5, 0.42], [-0.1, 1.62, 0.36], [0.44, 0.75, 0.2]].forEach(([x, y, z], i) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.075 + (i % 3) * 0.02, 0), mudMat); m.position.set(x, y, z); m.scale.z = 0.45; m.visible = false; m.userData.noOcclude = true; body.add(m); mud.push(m); });
+  function setGrime(n) { mud.forEach((m, i) => { m.visible = i < [0, 3, 7][n]; }); }
   function animate(dt, state) {
     t += dt;
     const walking = state.phase === 'walking';
@@ -356,5 +360,5 @@ export function buildNena() {
   };
   // weather: wind blows her scarf, rain puts her in yellow wellies
   const setWeather = (wind, wet) => { windAmt = wind; if (wet !== wellies) { wellies = wet; footMat.color.set(wet ? 0xffd93b : C.feet); feet.forEach(f => { f.scale.y = wet ? (loaded ? 1.8 : 2.6) : 1; }); } };
-  return { root, animate, setScarf, setHat, setGlasses, setWeather, setFeeling, get loaded() { return loaded; } };
+  return { setGrime, root, animate, setScarf, setHat, setGlasses, setWeather, setFeeling, get loaded() { return loaded; } };
 }

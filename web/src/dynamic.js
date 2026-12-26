@@ -12,7 +12,8 @@ let friendsGltf = null; const friendWaiters = [], friendMats = new Map();
 whenKit(() => setTimeout(() => loadModel('friends',
   g => { friendsGltf = g; friendWaiters.splice(0).forEach(f => f()); }, undefined, e => console.warn('[friends]', e)), 400));
 const whenFriends = f => (friendsGltf ? f() : friendWaiters.push(f));
-function friendModel(kind) {
+export { whenFriends };
+export function friendModel(kind) {
   const src = friendsGltf?.scene.getObjectByName('Friend_' + kind[0].toUpperCase() + kind.slice(1)); if (!src) return null;
   const m = src.clone(true); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
   m.traverse(o => { if (!o.isMesh) return; const c = o.material.color.getHex();

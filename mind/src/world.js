@@ -3,7 +3,7 @@
 // and decides what is possible; the brain only chooses among what the world offers.
 // (No Node imports here, so the browser can run it too.)
 import { PLACES, NEEDS, NEIGHBOURS, BEACH, ISLETS, SKY_ISLANDS, TRIP_ISLES, WORLD, route, blocked, freeSpot } from '../../shared/world.js';
-import { ACTIONS, calendar, currentEvent, painterIn, SEASON_WEATHER, STORM_SAFE } from '../../shared/data.js';
+import { CABIN_ISLET, ACTIONS, calendar, currentEvent, painterIn, SEASON_WEATHER, STORM_SAFE } from '../../shared/data.js';
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const SPEED = 1.9;        // metres per second, a waddle
@@ -42,7 +42,9 @@ export class World {
   get isNight() { const h = this.hour; return h >= 21 || h < 6; }
   get deepNight() { const h = this.hour; return h >= 22 || h < 5.5; }   // bedtime: sleep wins and she doesn't get up
   get cal() { return calendar(this.day); }
-  get event() { return currentEvent(this.day, this.hour); }
+  get event() {   // the calendar's, or the fireworks she paid for
+    const e = currentEvent(this.day, this.hour), h = this.hour;
+    return e || (this.life.s.showDay === this.day && h >= 19 && h < 22 ? { id: 'ownshow', name: "Nena's Fireworks", place: 'beach', label: 'watching the fireworks she paid for', show: 'fireworks' } : null); }
 
   // ---- things that turn up -----------------------------------------------
   spawn(kind) {
@@ -77,6 +79,7 @@ export class World {
       let ok = false; try { ok = def.ok(c); } catch { ok = false; }
       if (!ok) continue;
       if (c.deep && action !== 'sleep') continue;   // bedtime: off to bed
+      if (['voyage', 'sail'].includes(def.anim) && this.life.care.wantsYou(this)) continue;   // not while she's asking for you, poorly, or you've only just met
       if (c.weather === 'storm' && !(STORM_SAFE.includes(def.place) || def.anim === 'inside')) continue;   // nobody goes far in a storm
       const e = action === 'event' ? c.event : null;
       const where = e ? PLACES[e.place].label : def.place ? PLACES[def.place].label : def.target === 'npc' ? `wherever ${c.npc.name} is` : 'around the island';
@@ -99,6 +102,7 @@ export class World {
     else if (def.target === 'free') { target = this.life.freeSpot(); if (!target) return false; a.at = target; target = { x: target.x + 1.1, z: target.z + 0.4 }; }
     else if (def.target) { const s = this.nearest(this.spots.filter(x => x.kind === def.target)); if (!s) return false; a.ref = s.id; a.at = def.target === 'glow' ? { x: s.x, z: s.z } : undefined; target = { x: s.x + 0.9, z: s.z + 0.3 }; }
     else { for (let i = 0; i < 20; i++) { const ang = Math.random() * Math.PI * 2, r = 4 + Math.random() * (WORLD.radius - 14); target = { x: Math.cos(ang) * r, z: Math.sin(ang) * r }; if (!blocked(target.x, target.z, 1.5)) break; } }
+    if (action === 'stay_cabin') a.islet = CABIN_ISLET;
     if (action === 'boat_trip') a.islet = Math.floor(Math.random() * ISLETS.length);
     if (action === 'voyage') {   // which big island, and the spots she will visit there (one at least for food)
       const seen = this.life?.s?.farVisited || {}, isl = [...TRIP_ISLES].sort((x, y) => (seen[x.id] || 0) - (seen[y.id] || 0) + (Math.random() - 0.5) * 0.8)[0];
@@ -123,6 +127,7 @@ export class World {
     this.dailySpots();
 
     this.tickWeather(dt);
+    this.life.care.tick(this, dt);
     if (!this.isNight && !this.spots.some(s => s.kind === 'balloon') && Math.random() < dt / (2400 * this.k)) this.spawn('balloon');
 
     this.tickNeighbours(dt);
@@ -236,6 +241,7 @@ export class World {
       npcs: this.npcs.map(n => ({ name: n.name, kind: n.kind, x: n.x, z: n.z, heading: n.heading, out: n.out, moving: n.path.length > 0 && this.clock() >= n.hold, doing: n.doing || null, anim: n.anim || null })),
       camper: s.camper && !this.isNight ? { name: s.camper.name, kind: s.camper.kind } : null, visitors: this.visitors,
       spots: this.spots, coins: s.coins, look: { scarf: s.look.scarf, hat: s.look.hat || 0, glasses: s.look.glasses || 0, house: s.look.house, level: s.house.level, flag: s.look.flag || 0 }, lifeVersion: s.version,
+      care: this.life.care.view(this),
       painter: painterIn(c, this.hour), crops: s.crops ? Math.min(2, this.day - s.crops) + 1 : 0,
     };
   }

@@ -4,7 +4,7 @@
 import { ACTIONS, CATS, SPECIES, WEATHER_WORDS } from './data.js';
 import { voice } from './voice.js';
 
-const DULL = new Set(['sleep', 'wander', 'rest', 'idle', 'walk', 'pay_home', 'read_mail', 'greet_visitors', 'drink_cocoa', 'eat', 'buy_cookie', 'ice_lolly']);
+const DULL = new Set(['sleep', 'wander', 'rest', 'idle', 'walk', 'pay_home', 'save_up', 'read_mail', 'greet_visitors', 'drink_cocoa', 'eat', 'buy_cookie', 'ice_lolly']);
 const MAX_NOTES = 40, KEEP = 12;
 const inMuseum = s => Object.values(s.museum || {}).reduce((t, a) => t + a.length, 0);
 const pickFrom = (list, seed) => list[Math.abs(Math.floor(seed)) % list.length];

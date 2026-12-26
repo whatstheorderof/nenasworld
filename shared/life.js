@@ -1,8 +1,9 @@
 // Nena's belongings and what comes of the things she does: pockets, coins, the museum,
 // what she has built and where she put it, her house, her scarves, her friendships.
 // Pure logic with an injected store, so the same code runs on the server and in the browser.
-import { SPECIES, MATERIAL_VALUE, RECIPES, SHOP, SCARVES, HOUSE_LOOKS, HOUSE_LOAN, SEASON_FIND, SONGS, STAMPS, STAMP_PROGRESS, FLAGS, BLOOMS, HATS, CLOTHES_PRICE, SKY, SKY_RARE, GLASSES, crossBloom, catchOne, calendar, isleBugs } from './data.js';
+import { SPECIES, MATERIAL_VALUE, RECIPES, SHOP, SCARVES, HOUSE_LOOKS, HOUSE_LOAN, GOALS, CABIN_ISLET, SEASON_FIND, SONGS, STAMPS, STAMP_PROGRESS, FLAGS, BLOOMS, HATS, CLOTHES_PRICE, SKY, SKY_RARE, GLASSES, crossBloom, catchOne, calendar, isleBugs } from './data.js';
 import { noteForLetter } from './letters.js';
+import { Care } from './care.js';
 import { NEIGHBOURS, CAMPERS, ISLETS, SKY_ISLANDS, TRIP_ISLES, FORAGE, WORLD, K, LAYOUT_K, SQUARE, freeSpot, freeNear, blocked } from './world.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -22,7 +23,11 @@ export class Life {
     if (grow !== 1) for (const x of [...this.s.decor, ...(this.s.photoLog || [])]) { x.x = Math.round(x.x * grow * 10) / 10; x.z = Math.round(x.z * grow * 10) / 10; }   // the island grew: move her things out with it
     if (was < WORLD.layout) for (const x of this.s.decor) if (blocked(x.x, x.z, 0.6) || Math.hypot(x.x, x.z) < SQUARE + 0.8) { const at = freeSpot(this.s.decor); if (at) { x.x = at.x; x.z = at.z; } }   // something new was built where it stood
     this.s.layout = WORLD.layout;
+    this.care = new Care(this);
   }
+  // ---- saving up -----------------------------------------------------------
+  owns(id) { return !!this.s.owned?.[id]; }
+  goal() { return this.s.house.level < HOUSE_LOAN.length ? null : GOALS.find(g => g.again || !this.owns(g.id)) || null; }
   save() { this.s.version++; this.store.save(this.s); }
 
   // ---- pockets -----------------------------------------------------------
@@ -178,6 +183,12 @@ export class Life {
       case 'pay_home': { const need = HOUSE_LOAN[s.house.level] - s.house.paid, pay = Math.min(need, s.coins); s.coins -= pay; s.house.paid += pay;
         if (s.house.paid >= HOUSE_LOAN[s.house.level]) { s.house.level++; s.house.paid = 0; return { text: 'paid for the house to be made bigger', say: 'more house!', remember: `my house got bigger on day ${day}`, lift: 0.5 }; }
         return { text: `put ${pay} coins toward a bigger house (${need - pay} to go)` }; }
+      case 'save_up': { const g = this.goal(); if (!g) return null; const need = g.cost - (s.jar || 0), pay = Math.min(need, Math.max(0, Math.floor((s.coins - 150) * 0.8))); if (!pay) return null; s.coins -= pay; s.jar = (s.jar || 0) + pay;
+        if (s.jar < g.cost) return { text: `put ${pay} coins in the savings jar for ${g.name} (${g.cost - s.jar} to go)`, lift: 0.1 };
+        s.jar = 0; (s.owned ||= {})[g.id] = day; if (g.id === 'show') s.showDay = (w.hour ?? 0) < 18 ? day : day + 1;
+        return { text: g.bought, say: g.say, remember: g.remember, lift: 0.6 }; }
+      case 'stay_cabin': { s.cabinDay = day; this.add(pick(ISLETS[CABIN_ISLET].gives));
+        return { text: `sailed over to her cabin and ${pick(['sat on the step with her feet in the grass', 'listened to the sea from the little bed', 'swept the blossom off the step', 'watched the big island from far away'])}`, remember: Math.random() < 0.4 ? 'at the cabin the only sound is the sea.' : null, lift: 0.35 }; }
       case 'chat': { const n = NEIGHBOURS.find(x => x.name === a.ref); if (!n) return null; s.chats = s.chats?.[0] === day ? [day, s.chats[1] + 1] : [day, 1]; s.friends[n.name] = Math.min(10, s.friends[n.name] + 0.5);
         return { text: `talked with ${n.name}. ${n.name} said: "${pick(n.says)}"`, remember: Math.random() < 0.25 ? `${n.name} the ${n.kind} told me: "${pick(n.says)}"` : null, lift: 0.15 }; }
       case 'give_gift': { const n = NEIGHBOURS.find(x => x.name === a.ref); if (!n) return null; const k = ['gift', 'fruit', 'shell'].find(x => this.count(x) > 0); if (!k) return null; this.add(k, -1); s.friends[n.name] = Math.min(10, s.friends[n.name] + (k === 'gift' ? 2 : 1)); s.giftDay = day;
@@ -213,7 +224,7 @@ export class Life {
           remember: first ? `i flew to ${isl.name}. ${pick(did)}. i want to draw it.` : `back on ${isl.name}: ${pick(did)}`, say: first ? 'it is so much bigger up close.' : null, lift: 0.45 }; }
       case 'boat_trip': { s.boatDay = day; const isl = ISLETS[a.islet ?? 0]; if (!s.islets.includes(isl.name)) s.islets.push(isl.name); const finds = [pick(isl.gives), pick(['shell', 'sea glass', ...isl.gives])]; for (const k of finds) this.add(k, rint(1, 2));
         const saw = pick(['a rock shaped like a sleeping whale', 'an islet with one tree and nobody on it', 'a buoy with a bell that nobody rings', 'the island from far away. it is small', 'something large under the boat, going the other way']);
-        return { text: `rowed out to ${isl.name} and came back with ${finds.join(' and ')}. on the way she saw ${saw}`, remember: `i rowed to ${isl.name}. on the way i saw ${saw}`, lift: 0.35 }; }
+        return { text: `${this.owns('boat') ? 'sailed' : 'rowed'} out to ${isl.name} and came back with ${finds.join(' and ')}. on the way she saw ${saw}`, remember: `i ${this.owns('boat') ? 'sailed' : 'rowed'} to ${isl.name}. on the way i saw ${saw}`, lift: 0.35 }; }
       case 'puddle_jump': return { text: pick(['jumped in every puddle between here and the square', 'found the biggest puddle on the island and jumped in it', 'splashed until her feet were soaked']), lift: 0.2 };
       case 'watch_rain': return { text: 'watched the rain run down the window' };
       case 'watch_storm': return { text: pick(['counted the seconds between the flash and the thunder', 'watched lightning over the far islands', 'sat out the storm with the lamp on']), remember: Math.random() < 0.3 ? 'there was a big storm. the lighthouse kept going the whole time.' : null };
@@ -253,7 +264,8 @@ export class Life {
 
   summary() {
     const s = this.s;
-    return { letters: (s.letters || []).slice(-12).reverse(), coins: s.coins, items: s.items, museum: s.museum, bugbook: s.bugbook || {}, total: Object.keys(SPECIES).length, decor: s.decor.length, house: s.house, loan: HOUSE_LOAN[s.house.level] || null, friends: s.friends, turnips: s.turnips, turnipPrice: s.turnipPrice, photos: s.photos, shaken: s.shaken, songs: s.songs, stamps: s.stamps, cosy: s.cosy, tune: s.tune, hot: s.hot, golden: s.golden, rides: s.rides, blooms: s.blooms, camper: s.camper, metCampers: s.metCampers, islets: s.islets, farVisited: s.farVisited || {}, inspo: s.inspo || [], sky: s.sky || [], hats: s.look.hats || [0], glasses: s.look.glasses_owned || [0], stampDays: s.stampDays || {}, drawings: s.drawings || [], photoLog: s.photoLog || [], dishes: s.dishes || [], flag: s.look.flag || 0, postcards: s.postcards || [], stampProg: Object.fromEntries(STAMPS.filter(st => STAMP_PROGRESS[st.id] && !s.stamps.includes(st.id)).map(st => { try { const [h, n] = STAMP_PROGRESS[st.id](s); return [st.id, [Math.min(h, n), n]]; } catch { return [st.id, null]; } })) };
+    const g = this.goal();
+    return { goal: g ? { name: g.name, cost: g.cost, saved: s.jar || 0 } : null, owned: s.owned || {}, letters: (s.letters || []).slice(-12).reverse(), coins: s.coins, items: s.items, museum: s.museum, bugbook: s.bugbook || {}, total: Object.keys(SPECIES).length, decor: s.decor.length, house: s.house, loan: HOUSE_LOAN[s.house.level] || null, friends: s.friends, turnips: s.turnips, turnipPrice: s.turnipPrice, photos: s.photos, shaken: s.shaken, songs: s.songs, stamps: s.stamps, cosy: s.cosy, tune: s.tune, hot: s.hot, golden: s.golden, rides: s.rides, blooms: s.blooms, camper: s.camper, metCampers: s.metCampers, islets: s.islets, farVisited: s.farVisited || {}, inspo: s.inspo || [], sky: s.sky || [], hats: s.look.hats || [0], glasses: s.look.glasses_owned || [0], stampDays: s.stampDays || {}, drawings: s.drawings || [], photoLog: s.photoLog || [], dishes: s.dishes || [], flag: s.look.flag || 0, postcards: s.postcards || [], stampProg: Object.fromEntries(STAMPS.filter(st => STAMP_PROGRESS[st.id] && !s.stamps.includes(st.id)).map(st => { try { const [h, n] = STAMP_PROGRESS[st.id](s); return [st.id, [Math.min(h, n), n]]; } catch { return [st.id, null]; } })) };
   }
   freeSpot() { return freeSpot(this.s.decor); }
 }

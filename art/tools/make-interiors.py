@@ -208,7 +208,8 @@ def nena_house():
     return R
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interior-museum.py')).read())
-rooms = [nena_house(), museum()]
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interior-shops.py')).read())
+rooms = [nena_house(), museum(), cookie_shop(), cinema()]
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT_BLEND))
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT_GLB), use_selection=True, export_format='GLB', export_yup=True, export_apply=True)

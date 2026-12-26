@@ -70,6 +70,9 @@ export const painterIn = (cal, hour) => (cal.weekday === 2 || cal.weekday === 5)
 // Stamps: small goals she ticks off just by living. Each pays a few coins; two give her a lucky golden tool.
 // Stamps: small goals she ticks off just by living. hint is shown before she has it.
 export const STAMPS = [
+  { id: 'captain', name: 'Captain Nena', hint: 'save up for her own sailing boat', coins: 200, test: s => !!s.owned?.boat },
+  { id: 'twohomes', name: 'Two Front Doors', hint: 'save up for the cabin on Blossom Islet', coins: 400, test: s => !!s.owned?.cabin },
+  { id: 'cared', name: 'Well Looked After', hint: 'answer her calls 10 times', coins: 200, test: s => (s.care?.answered || 0) >= 10 },
   { id: 'first', name: 'First Catch', hint: 'catch a first fish', coins: 50, test: s => (s.n.go_fishing || 0) + (s.n.sea_fishing || 0) >= 1 },
   { id: 'angler', name: 'Patient Angler', hint: 'go fishing 20 times', coins: 300, gold: 'rod', test: s => (s.n.go_fishing || 0) + (s.n.sea_fishing || 0) >= 20 },
   { id: 'bugs', name: 'Friend of Small Things', hint: 'catch 15 bugs', coins: 300, gold: 'net', test: s => (s.n.catch_bugs || 0) >= 15 },
@@ -118,6 +121,7 @@ export const STAMP_PROGRESS = {
   curator: s => [inMuseum(s), 10], fullmuseum: s => [inMuseum(s), Object.keys(SPECIES).length], maker: s => [nn(s, 'craft'), 5], designer: s => [nn(s, 'decorate'), 10],
   green: s => [nn(s, 'plant_tree', 'plant_flowers', 'harvest'), 6], neighbour: s => [friendsAt(s, 5), Object.keys(s.friends || {}).length], home: s => [s.house?.level || 0, 3],
   cocoa: s => [nn(s, 'drink_cocoa'), 10], flyer: s => [visited(s, ['ember', 'wood', 'glass']), 3], skyhopper: s => [visited(s, ['ember', 'wood', 'glass', 'bloom', 'ruin', 'pompom', 'pavilion', 'grove']), 8],
+  captain: s => [s.owned?.boat ? 1 : 0, 1], twohomes: s => [s.owned?.cabin ? 1 : 0, 1], cared: s => [s.care?.answered || 0, 10],
   sailor: s => [nn(s, 'boat_trip'), 5], songs: s => [(s.songs || []).length, 5], party: s => [nn(s, 'event'), 5], breeder: s => [(s.blooms || []).length, 6],
   host: s => [(s.metCampers || []).length, 4], everyone: s => [(s.metCampers || []).length, 15], traveller: s => [(s.islets || []).length, 3], joiner: s => [nn(s, 'join_hobby'), 8],
   wardrobe: s => [(s.look?.hats || []).length, 5], shades: s => [(s.look?.glasses_owned || []).length, 4], starchart: s => [(s.sky || []).length, 6], puddles: s => [nn(s, 'puddle_jump'), 5],
@@ -152,6 +156,13 @@ export const SKY_RARE = ['a comet with a green tail', 'a ringed planet', 'a red 
 export const SCARVES = [0x2fc6b3, 0xe8452c, 0xffd93b, 0x6a2fc4, 0xff7fa3, 0xfffaf0, 0x2f7f9a];
 export const HOUSE_LOOKS = [{ wall: 0xfff1d6, roof: 0xe58fa8 }, { wall: 0xcfe6f7, roof: 0x2f7f9a }, { wall: 0xffd9de, roof: 0x6a2fc4 }, { wall: 0xfff3c4, roof: 0x2f8f7a }, { wall: 0xf7b34a, roof: 0x1d2545 }];
 export const HOUSE_LOAN = [0, 1200, 3500];   // coins to reach level 2, then level 3
+// what she saves up for once the house is as big as it gets, in this order; the last one she can do again and again
+export const GOALS = [
+  { id: 'boat', name: 'a sailing boat of her own', cost: 6000, bought: 'bought herself a sailing boat', say: 'she floats! and she is mine!', remember: 'i saved up and bought a sailing boat. she has a pink sail.' },
+  { id: 'cabin', name: 'a cabin on Blossom Islet', cost: 18000, bought: 'had a little cabin built on Blossom Islet', say: 'two houses. imagine.', remember: 'i have a cabin on Blossom Islet now. it smells of new wood.' },
+  { id: 'show', name: 'a firework show for the whole island', cost: 9000, again: true, bought: 'paid for a firework show for everyone', say: 'everyone is invited. everyone.', remember: 'i paid for fireworks so everyone could look up at the same time.' },
+];
+export const CABIN_ISLET = 0;
 
 // ---- everything she can do --------------------------------------------------------------
 // place: where she goes (or target: something that moves or appears: npc, a spot kind, 'free' grass)
@@ -211,6 +222,8 @@ export const ACTIONS = {
   observe:    A('looking through the telescope', 'observatory', 70, { wonder: 0.6, calm: 0.25, energy: -0.05 }, 'lookup', c => c.night && ['clear', 'aurora', 'meteors', 'wind'].includes(c.weather) && c.life.s.observeDay !== c.dayN, 'the observatory is open and the sky is clear', ['the sky is clear. the telescope is waiting.']),
   tour_observatory: A('looking round the observatory', 'observatory', 45, { wonder: 0.3, calm: 0.15 }, 'stand', c => c.day && (c.life.s.sky || []).length > 0, 'see her star charts in daylight', ['i want to look at my star chart again.']),
   pay_home:   A('putting coins toward a bigger house', 'home', 25, { calm: 0.2, joy: 0.15 }, 'stand', c => c.life.s.house.level < 3 && c.life.s.coins >= 300, 'she has savings and the house is small', ['a bigger house costs coins. i have coins.']),
+  save_up:    A('putting coins in her savings jar', 'home', 25, { calm: 0.15, joy: 0.15, wonder: 0.05 }, 'stand', c => !!c.life.goal() && c.life.s.coins >= 400 && c.life.today('save_up', c.dayN) < 1, 'she is saving up for something', ['the jar is heavier than yesterday.', 'one day it will be enough.']),
+  stay_cabin: A('staying at her cabin on the islet', 'beach', 140, { calm: 0.6, joy: 0.3, energy: 0.1 }, 'sail', c => c.life.owns('cabin') && c.day && c.hour < 17 && !wet(c) && c.weather !== 'snow' && c.life.s.cabinDay !== c.dayN, 'her cabin is waiting on Blossom Islet', ['i am going to my other house.', 'the cabin will be lonely.']),
   // neighbours
   chat:       A('chatting with a neighbour', '@npc', 30, { joy: 0.3, calm: 0.1 }, 'stand', c => !!c.npc && (c.life.s.chats?.[0] !== c.dayN || c.life.s.chats[1] < 4), 'a neighbour is out and about', ['someone to talk to.']),
   give_gift:  A('giving a neighbour a present', '@npc', 30, { joy: 0.4 }, 'flap', c => !!c.npc && c.life.giftable() && c.life.s.giftDay !== c.dayN, 'she has something a neighbour would like', ['i think they would like this.']),
@@ -231,7 +244,7 @@ export const ACTIONS = {
   design_flag: A('designing the island flag', 'studio', 60, { joy: 0.3, wonder: 0.15 }, 'flap', c => c.dayN - (c.life.s.look.flagDay || -9) > 5, 'the flag in the square could change', ['the flag should look like how the island feels.']),
   compose_tune: A('making up the island tune', 'home', 50, { joy: 0.3, wonder: 0.2 }, 'inside', c => c.dayN - (c.life.s.tuneDay || -9) > 7, 'the island could have a new tune', ['there is a tune in my head and it belongs to nobody else.']),
   voyage:     A('flying the balloon to a far island', 'lookout', 260, { wonder: 0.85, joy: 0.35, fullness: 0.35, energy: -0.45 }, 'voyage', c => c.day && c.hour >= 7 && c.hour < 16 && ['clear', 'wind', 'heat', 'rainbow', 'cloudy', 'mist'].includes(c.weather) && c.n.energy > 0.4 && c.dayN * 24 + c.hour - (c.life.s.voyAt ?? (c.life.s.voyDay ?? -9) * 24) >= 5, 'the balloon at the lookout can take her to any far island: the goats on Bluebell, the empty Hotel Isle, the pom-pom flowers on Pompom, the glass house on Quarry Isle, the lit trees and the monolith on Lantern Isle, or the big wild islands Ember Isle, Elderwood and Frost Isle. Wild food, rarer finds and new things to draw, and she has not been to some of them yet', ['the balloon is ready. i want to see the big islands up close.', 'i need something new to draw. the far islands have it.']),
-  boat_trip:  A('out in the rowing boat', 'beach', 110, { wonder: 0.55, joy: 0.2, energy: -0.2 }, 'sail', c => c.day && c.hour < 16 && c.weather === 'clear' && c.cal.season !== 3 && c.n.energy > 0.5 && c.life.s.boatDay !== c.dayN, 'the rowing boat is on the sand and there are little islands out there', ['i want to see what is out past the foam.']),
+  boat_trip:  A('out in the rowing boat', 'beach', 110, { wonder: 0.55, joy: 0.2, energy: -0.2 }, 'sail', c => c.day && c.hour < 16 && (c.weather === 'clear' || (c.life.owns('boat') && ['wind', 'cloudy'].includes(c.weather))) && c.cal.season !== 3 && c.n.energy > (c.life.owns('boat') ? 0.35 : 0.5) && c.life.s.boatDay !== c.dayN, 'the rowing boat is on the sand and there are little islands out there', ['i want to see what is out past the foam.']),
   water_flowers: A('watering her flower patches', '@patch', 30, { calm: 0.3, joy: 0.12 }, 'peck', c => c.life.patches().length > 0 && !['snow', 'rain', 'storm'].includes(c.weather) && c.life.s.waterDay !== c.dayN, 'the flowers she planted want water (colours growing close together sometimes cross)', ['if the red ones and the white ones are friends, something happens.']),
   visit_camper: A('visiting the campsite', 'camp', 45, { wonder: 0.4, joy: 0.25 }, 'stand', c => !!c.life.s.camper && c.day && c.life.s.campDay !== c.dayN, 'someone is camping on the island today', ['there is a new tent. someone from somewhere else.']),
   join_hobby: A('joining in with a neighbour', '@npc', 45, { joy: 0.4, energy: -0.08 }, 'flap', c => !!c.npc && !!c.npc.doing && c.life.s.joinDay !== c.dayN, 'a neighbour is busy with their hobby', ['that looks fun. i am joining in.']),

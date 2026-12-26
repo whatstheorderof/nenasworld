@@ -17,8 +17,10 @@ const STEPS = [
     text: 'Neighbours and visitors pitch their tents here, and she goes over to make friends.' },
   { sel: '#phone-btn', title: 'Your phone',
     text: 'Everything lives in here: her diary, her letters to you, chat, stamps, the sea chart and Leave a note, so she finds something from you. You can even change the case.' },
+  { sel: '#care-btn', title: 'Look after her',
+    text: 'She runs her own life, but now and then she calls for you: a snack, a game, a cuddle, a wash. A dot shows here when she does. The more you look after her, the closer you get.' },
   { sel: '#cam-btn', title: 'Walk around yourself',
-    text: 'The camera button has picture styles, and Walk: explore on foot (or on your own robot), say hello to Nena and go inside her house and the museum.' },
+    text: 'The camera button has picture styles, and Walk: explore on foot (or on your own robot), say hello to Nena and go inside her house, the museum, the Cookie Shop and the cinema.' },
 ];
 
 let open = null;

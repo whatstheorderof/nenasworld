@@ -33,6 +33,7 @@ export function startLocalMind(onFeed, onChat = () => {}) {
     try { while (t < end && performance.now() < budget) { t = Math.min(end, t + 1000); world.tick(1); beatOnce(); } }
     catch (e) { console.warn('[catch-up]', e); }
     catching = false; clock = () => Date.now(); last = Date.now(); nextThink = Math.min(nextThink, last + 5000); sayUntil = 0; for (const n of world.npcs) n.hold = 0;
+    life.care.welcome(world, end - from);
     life.save(); save('nena-world', world.snapshot()); save('nena-feed', feed); log.flush();
     return { hours: (end - from) / 3600e3, days: Math.round((end - from) / DAY), letter: (life.s.letters?.at(-1)?.day || 0) > before.letter, found: life.museumCount() - before.museum, stamps: life.s.stamps.length - before.stamps, best: best?.label || '' };
   }
@@ -67,9 +68,10 @@ export function startLocalMind(onFeed, onChat = () => {}) {
     }, 1500 + Math.random() * 2000);
   }
   let sayText = null, sayUntil2 = 0;
+  const care = (what, arg) => { const r = life.care.act(what, arg, world); life.save(); if (r.up) push({ at: Date.now(), day: world.day, hour: world.hour, action: 'care', label: `felt closer to you: ${r.up.name.toLowerCase()}`, reason: '', source: 'world', result: true, lift: 0.5 }); return r; };
   const away = saved?.savedAt && Date.now() - saved.savedAt > 60000 ? catchUp(saved.savedAt) : null;
   return {
-    feed, chat, say: talk, away,
+    feed, chat, say: talk, away, care,
     now: () => ({ name: 'Nena', ...world.view(), thought, say: Date.now() < sayUntil2 ? sayText : Date.now() < sayUntil ? say : null, mail: 0, mind: { source: 'stand-in', model: null, local: true } }),
     life: () => ({ ...life.summary(), decorList: life.s.decor }),
     stop: () => { clearInterval(tick); clearInterval(beat); clearInterval(keep); },

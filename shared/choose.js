@@ -22,7 +22,7 @@ export function chooseFallback(options, needs, recent, interests = [], guide = n
     if (['puddle_jump', 'chase_rainbow', 'fly_kite', 'watch_storm', 'ice_lolly', 'observe', 'buy_clothes', 'join_hobby', 'water_flowers', 'dig_fossil', 'craft', 'buy_turnips', 'pay_home', 'give_gift'].includes(o.action)) s += 0.3;
     if (o.action === 'wander') s -= 0.25;
     if (o.action === 'voyage') s += 0.75;    // the far islands are worth the trip: she should go and see them
-    if (o.action === 'boat_trip') s += 0.3;
+    if (['boat_trip', 'save_up', 'stay_cabin'].includes(o.action)) s += 0.45;
     if (o.action !== 'sleep' && o.action !== 'eat') s -= Math.min(0.9, (o.times || 0) * 0.09) * (1 + 0.5 * vary);   // the more she has done it today, the less it calls to her
     if (o.action === last) s -= 0.8 + 0.4 * vary;
     if (recent.includes(o.action)) s -= 0.3 + 0.35 * vary;   // 'too repetitive' feedback widens the gap between repeats

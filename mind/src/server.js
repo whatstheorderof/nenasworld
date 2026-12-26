@@ -177,7 +177,7 @@ async function handle(req, res) {
 // about (double-click) and wave. Nena notices them; they cannot steer her.
 const wss = new WebSocketServer({ server, maxPayload: 2000, perMessageDeflate: { threshold: 256, zlibDeflateOptions: { level: 4, memLevel: 7 } } });   // her state is mostly the same words again and again, so it squeezes well
 const visitors = new Map();
-let nextId = 1, lastHello = 0;
+let nextId = 1, lastHello = 0, emptySince = Date.now();
 const publish = () => { world.visitors = [...visitors.values()].slice(0, 24); };
 // people whose connection quietly died (a closed laptop, a lost signal) would stay as ghost gulls: check on everyone
 setInterval(guard('ping', () => { for (const ws of sockets) { if (ws.quiet) { ws.terminate(); continue; } ws.quiet = true; ws.ping(); } }), 30000);
@@ -186,6 +186,7 @@ wss.on('connection', ws => {
   sockets.add(ws); ws.on('pong', () => { ws.quiet = false; });
   const id = nextId++, a = Math.random() * 6.283;
   let msgs = 0, windowStart = Date.now();
+  if (visitors.size === 0) life.care.welcome(world, Date.now() - emptySince);
   ws.send(JSON.stringify({ type: 'hello', you: id, now: now(), feed: feed.slice(-30), chat: chat.slice(-60) }));
   let lastSay = 0;
   ws.on('message', raw => {
@@ -203,9 +204,14 @@ wss.on('connection', ws => {
       const text = String(m.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
       if (text) { lastSay = Date.now(); v.say = text; v.sayAt = Date.now(); addChat({ kind: 'visitor', name: v.name, text }); brain.hear(v.name, text); }
     }
+    // looking after her: anyone here can, a little at a time. It is something done for her, never an instruction to her mind
+    if (m.type === 'care' && Date.now() - (ws.caredAt || 0) > 300) {
+      ws.caredAt = Date.now(); const r = life.care.act(String(m.do || ''), String(m.arg || ''), world); ws.send(JSON.stringify({ type: 'care', r }));
+      if (r.ok && r.feel) brain.speak(r.say, 6000); if (r.ok) life.save();
+    }
     if (m.type === 'wave') { v.wave = Date.now(); world.bump(0.03); if (Date.now() - lastHello > 60000 && !world.isNight) { lastHello = Date.now(); brain.speak(`oh. hello ${v.name}.`, 6000); } }
   });
-  const gone = () => { sockets.delete(ws); visitors.delete(id); publish(); };
+  const gone = () => { sockets.delete(ws); visitors.delete(id); if (!visitors.size) emptySince = Date.now(); publish(); };
   ws.on('close', gone); ws.on('error', gone);
 });
 

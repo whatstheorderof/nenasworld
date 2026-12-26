@@ -28,7 +28,7 @@ textarea { min-height: 96px; resize: vertical; }
 .entry.result { padding-left: 12px; border-left: 4px solid var(--orange); border-top: 0; margin: 2px 0 6px; }
 #offline { max-width: min(520px, 60vw); text-align: center; font-size: 12px; opacity: .92; }
 [hidden] { display: none !important; }
-#panel { z-index: 4; }   /* above the speech bubbles, which belong to the world */
+#status { z-index: 4; } #panel { z-index: 4; }   /* above the speech bubbles, which belong to the world */
 #camhelp { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-size: 12px; font-weight: 800; white-space: nowrap; }
 
 .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -397,7 +397,7 @@ html, body { touch-action: manipulation; overscroll-behavior: none; }
 /* ---- the phone: the one button in the corner, and the phone it opens ------------------------------ */
 #nav, #tools { display: none !important; }   /* their buttons still do the work, from the phone */
 #views { display: none !important; }
-#panel { bottom: 18px; }
+#panel { bottom: 84px; }   /* clear of the buttons in the corner */
 #phone-btn { position: fixed; right: 18px; bottom: 18px; z-index: 5; display: flex; align-items: center; gap: 7px; padding: 8px 16px 8px 10px; background: var(--paper); border: 3px solid var(--line); border-radius: 18px; box-shadow: 0 4px 0 var(--line); font-size: 16px; font-weight: 900; }
 #phone-btn svg { width: 30px; height: 30px; }
 #phone-btn:hover { background: #fff1d6; } #phone-btn:active, #phone-btn.on { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
@@ -524,3 +524,45 @@ body.calm #doorfade { transition: none; }
 body.touring #camhelp, body.touring #back-nena { display: none !important; }   /* the tour drives the camera; no need for the free-camera keys */
 
 @media (min-width: 701px) and (max-width: 1180px) { #camhelp { max-width: calc(100vw - 500px); white-space: normal; text-align: center; } }   /* clear of the buttons in the corner */
+
+/* ---- looking after her: the heart button and the little handheld ---- */
+#care-btn { position: fixed; right: 214px; bottom: 18px; z-index: 5; width: 56px; height: 52px; display: grid; place-items: center; background: var(--paper); border: 3px solid var(--line); border-radius: 18px; box-shadow: 0 4px 0 var(--line); padding: 0; }
+#care-btn[hidden] { display: none; } #care-btn svg { width: 32px; height: 32px; }
+#care-btn:hover { background: #fff1d6; } #care-btn:active, #care-btn.on { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+#care-btn .ph-dot { position: absolute; top: -6px; right: -6px; } #care-btn .ph-dot[hidden] { display: none; }
+#care-btn:focus-visible, #carepop button:focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
+#carepop { position: fixed; right: 18px; bottom: 84px; z-index: 6; width: 312px; max-width: calc(100vw - 20px); max-height: calc(100vh - 100px); overflow: auto; background: #ffe3ea; border: 3px solid var(--line); border-radius: 34px 34px 44px 44px; box-shadow: 0 6px 0 var(--line); padding: 14px 16px 18px; }
+#carepop[hidden] { display: none; }
+.care-top { display: flex; align-items: center; justify-content: space-between; } .care-top h2 { margin: 0; font-size: 19px; font-weight: 900; }
+.care-x { width: 34px; height: 34px; padding: 0; border: 2.5px solid var(--line); border-radius: 50%; background: var(--paper); font-weight: 900; }
+.care-who { font-size: 13px; font-weight: 800; color: #4d5470; margin: 2px 0 8px; }
+.care-bond { height: 9px; margin-top: 4px; border: 2px solid var(--line); border-radius: 9px; background: #fff; overflow: hidden; } .care-bond i { display: block; height: 100%; background: #ff7fa3; }
+.care-lcd { background: var(--line); border-radius: 18px; padding: 9px; box-shadow: inset 0 3px 0 rgba(0, 0, 0, .3); } .care-lcd canvas { display: block; width: 100%; border-radius: 9px; image-rendering: pixelated; }
+.care-line { min-height: 38px; margin: 8px 2px 4px; font-weight: 800; font-size: 14.5px; line-height: 1.3; text-align: center; display: grid; place-items: center; }
+.care-mets { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; margin: 0 2px 10px; font-size: 12.5px; font-weight: 800; }
+.care-mets div { display: flex; justify-content: space-between; align-items: center; } .care-mets b { display: flex; gap: 3px; } .care-mets b i { width: 11px; height: 11px; border: 2px solid var(--line); border-radius: 4px; background: #fff; } .care-mets b i.on { background: #ff7fa3; }
+.care-do, .care-tray { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .care-tray.two { grid-template-columns: 1fr 1fr; }
+.care-do button, .care-tray button, .cg button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 4px; font: inherit; font-size: 12.5px; font-weight: 800; color: var(--ink); background: var(--paper); border: 2.5px solid var(--line); border-radius: 16px; box-shadow: 0 3px 0 var(--line); }
+.care-do button span, .care-tray button span { font-size: 21px; line-height: 1.1; }
+.care-do button:active, .care-tray button:active, .cg button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.care-do button.wanted { background: #ffe48a; animation: care-want 1.1s ease-in-out infinite; } @keyframes care-want { 50% { background: #fff6cf; box-shadow: 0 3px 0 var(--line), 0 0 0 5px rgba(255, 196, 60, .55); } }
+.care-tray button:disabled { background: #f1e6ea; color: #5b6078; box-shadow: none; }
+.cg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; } .cg button { min-height: 64px; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.care-quit { display: block; margin: 0 auto; background: none; border: 0; font: inherit; font-weight: 800; font-size: 13px; text-decoration: underline; color: #4d5470; padding: 8px; }
+.care-fx { position: fixed; z-index: 4; font-size: 24px; font-style: normal; pointer-events: none; opacity: 0; animation: care-up 1.7s ease-out both; } @keyframes care-up { 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-90px) scale(1.15); } }
+body.calm .care-do button.wanted { animation: none; }
+@media (prefers-reduced-motion: reduce) { .care-do button.wanted { animation: none; } .care-fx { display: none; } }
+body.charting #care-btn, body.charting #carepop { visibility: hidden; }
+@media (max-width: 700px) {
+  #care-btn { right: 186px; bottom: calc(10px + env(safe-area-inset-bottom)); width: 50px; height: 46px; border-width: 2.5px; box-shadow: 0 3px 0 var(--line); }
+  #carepop { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(68px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 90px); }
+}
+
+/* the care screen where there's little height: a smaller picture, or on a sideways phone the picture beside the buttons */
+@media (max-height: 680px) { .care-lcd { width: 68%; margin: 0 auto; } .care-line { min-height: 30px; margin: 4px 2px; } .care-mets { margin-bottom: 6px; } .care-do button, .care-tray button { min-height: 52px; } }
+@media (max-height: 560px) and (orientation: landscape) {
+  #carepop { width: 560px; bottom: 76px; max-height: calc(100dvh - 84px); padding: 8px 16px 14px; border-radius: 26px; }
+  #carepop:not([hidden]) { display: grid; grid-template-columns: 200px 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 16px; }
+  .care-lcd { width: 100%; margin: 0; } .care-top { grid-area: 1 / 1 / 2 / 3; } .care-who { grid-area: 2 / 1; } .care-lcd { grid-area: 3 / 1; } .care-line { grid-area: 4 / 1; font-size: 13px; }
+  .care-mets { grid-area: 2 / 2; } .care-do, .care-tray { grid-area: 3 / 2 / 5 / 3; align-content: start; } .cg { grid-area: 3 / 2; align-content: center; } .cg button { min-height: 90px; } .care-quit { grid-area: 4 / 2; }
+}
