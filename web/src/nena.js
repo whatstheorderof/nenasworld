@@ -259,6 +259,7 @@ export function buildNena() {
     else if (act === 'read') { pitch = 0.22; roll = Math.sin(t * 0.8) * 0.05; }
     else if (act === 'lookup') { pitch = -0.38; flap = 0.4 + Math.max(0, Math.sin(t * 3)) * 0.5; }
     else if (act === 'lie') { pitch = -1.4; y = -0.38; flap = 1.3; }
+    else if (act === 'bed') { pitch = -1.5; y = -0.1; flap = 0.15; }   // tucked up in her own bed, indoors
     else if (act === 'sit') { y = -0.08; roll = Math.sin(t * 1.2) * 0.03; }
     else if (act === 'fish') { pitch = 0.12; y = Math.sin(t * 1.5) * 0.02; flap = 0.9; }
     else if (act === 'dig' || act === 'chop') { /* set by the tool below */ }
@@ -301,10 +302,10 @@ export function buildNena() {
     if (emote.visible) { emoteAge += dt; const pop = Math.min(1, emoteAge * 5); emote.scale.setScalar(0.62 * (pop < 1 ? 0.6 + pop * 0.5 : 1)); emote.position.set(0.55, 1.95 + Math.sin(t * 3) * 0.05, 0.1); }
     const inside = act === 'inside';   // she has gone indoors
     body.visible = shadow.visible = !inside; if (inside) emote.visible = false;
-    feet.forEach((f, i) => { const r = f.userData.rest; f.position.z = r.z + (i ? 1 : -1) * footSwing; f.visible = !inside && !['swim', 'lie', 'dive'].includes(act); f.position.y = r.y + (riding ? 0.255 : 0) + (wellies ? (loaded ? 0.03 : 0.075) : 0); });
+    feet.forEach((f, i) => { const r = f.userData.rest; f.position.z = r.z + (i ? 1 : -1) * footSwing; f.visible = !inside && !['swim', 'lie', 'dive', 'bed'].includes(act); f.position.y = r.y + (riding ? 0.255 : 0) + (wellies ? (loaded ? 0.03 : 0.075) : 0); });
 
     zs.forEach((z, i) => {
-      z.visible = inside && state.action === 'sleep';
+      z.visible = (inside || act === 'bed') && state.action === 'sleep';
       const p = (t * 0.35 + i / 3) % 1;
       z.position.set(0.6 + p * 0.8, 3.4 + p * 2.2, 0); z.scale.setScalar(0.5 + p * 0.6); z.material.opacity = 1 - p;
     });

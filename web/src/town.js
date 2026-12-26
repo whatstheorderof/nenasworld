@@ -251,7 +251,8 @@ export function buildTown() {
     box(6.4, 0.3, 1.6, 0xd9cfb8, 0, 0.15, 2.6, g); box(6.0, 0.25, 0.9, 0xd9cfb8, 0, 2.5, 2.45, g); box(1.2, 1.9, 0.14, 0x5f82ad, 0, 0.95, 2.13, g);
     for (const sx of [-1, 1]) box(1.0, 1.0, 0.14, glow(), sx * 1.9, 1.7, 2.13, g);
     sign('MUSEUM', 3.2, g, 0, 3.05, 2.2, { bg: '#5f82ad', fg: '#fffaf0' });
-    building(g, 'Museum', {}, 'MUSEUM', [2.6, 0.43], { bg: '#2c3157', fg: '#f4eee2' }); }
+    building(g, 'Museum', {}, 'MUSEUM', [2.6, 0.43], { bg: '#2c3157', fg: '#f4eee2' });
+    (town.userData.doors ||= {}).museum = { group: g, at: new THREE.Vector3(0, 0, 2.6), out: new THREE.Vector3(0, 0, 5.8) }; }   // you can go in
 
   // ---- shop and workbench ----------------------------------------------------
   { const g = hut('shop', { w: 5, h: 3.4, depth: 4, label: 'SHOP', wall: 0x9fe0c8, roof: 0xf2792e, trim: 0x2f7f9a });
@@ -519,7 +520,10 @@ export function buildTown() {
       const b = kitBuilding(name, { glow_shopwindow: warm, glow_bulb: bulbs, ...swap }); if (!b) return;
       for (const c of [...g.children]) if (!c.userData.keep) g.remove(c);   // keep live bits (like the studio easel)
       g.add(b.group);
-      const a = b.anchors.SignAnchor; if (a && label) sign(label, w, g, a.x, a.y, a.z, { ...colours, board: false, h });
+      const a = b.anchors.SignAnchor, sp = b.anchors.signPanel;
+      if (a && label) sign(label, w, g, a.x, a.y, a.z, { ...colours, board: false, h });
+      else if (sp && label) { const c = sp.getCenter(new THREE.Vector3()), pw = (sp.max.x - sp.min.x) * 0.92, ph = (sp.max.y - sp.min.y) * 0.8;   // on the model's own sign panel, just in front of it
+        sign(label, Math.min(w, pw), g, c.x, c.y, sp.max.z - 0.03, { ...colours, board: false, h: Math.min(ph, h * Math.min(w, pw) / w) }); }
       if (b.anchors.Hero && motion !== 'none') heroes.push({ o: b.hero, y: b.hero.position.y, motion });
       done?.(b);
     });

@@ -411,7 +411,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 import { voice } from '../../shared/voice.js';
 
 async function refreshLife() {
-  try { lifeData = local ? local.life() : await api('/api/life'); noticeStamps(lifeData.stamps || []); dyn.setDecor(lifeData.decorList || [], now?.day || 1); town.setKeepsakes(lifeData.postcards || [], lifeData.items?.gift || 0); if (openPanel === 'things' || openPanel === 'makes') show(openPanel); } catch {}
+  try { lifeData = local ? local.life() : await api('/api/life'); checkLetters(); noticeStamps(lifeData.stamps || []); dyn.setDecor(lifeData.decorList || [], now?.day || 1); town.setKeepsakes(lifeData.postcards || [], lifeData.items?.gift || 0); if (openPanel === 'things' || openPanel === 'makes') show(openPanel); } catch {}
 }
 function apply(n, snap) {
   now = n;
@@ -458,6 +458,17 @@ function apply(n, snap) {
 
 // ---- panels ------------------------------------------------------------------
 let openPanel = null;
+const lettersRead = () => { try { return Number(localStorage.getItem('nena-letters-read')) || 0; } catch { return 0; } };
+let letterSeen = null;
+function checkLetters() {   // a dot on the Letters app (and the phone) while there's one you haven't opened; a note when a new one arrives
+  try { checkLettersNow(); } catch {}   // (the phone may not be made yet on the first update)
+}
+function checkLettersNow() {
+  const newest = lifeData?.letters?.[0]; const unread = !!newest && newest.day > lettersRead();
+  phone?.letterDot(unread); phone?.badge(unread || !$('chat-dot').hidden);
+  if (newest && letterSeen !== null && newest.day !== letterSeen && unread) toast('Nena wrote you a letter. It is in the phone, under Letters.');
+  if (newest) letterSeen = newest.day; else if (letterSeen === null) letterSeen = 0;
+}
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const myName = () => { let n = localStorage.getItem('nena-name'); if (!n) { const a = ['soft', 'quiet', 'brave', 'tiny', 'sunny', 'frosty'], b = ['Snow', 'Pebble', 'Fish', 'Star', 'Mitten', 'Wave']; n = a[Math.random() * 6 | 0] + b[Math.random() * 6 | 0] + (10 + Math.random() * 90 | 0); localStorage.setItem('nena-name', n); } return n; };
 const md = t => esc(t).replace(/^#+ (.*)$/gm, '<h3>$1</h3>').replace(/^- (.*)$/gm, '<div class="entry">$1</div>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
@@ -493,6 +504,17 @@ async function show(name) {
   openPanel = name; $('panel').hidden = false; $('panel').setAttribute('aria-label', name);
   const body = $('panel-body');
   try {
+    if (name === 'letters') {   // her letters to you: one at the end of each week, and a first one after her first day
+      const ls = lifeData?.letters || [], para = t => t.split('\n\n').map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+      const list = () => { body.innerHTML = `<h2>Letters</h2>` + (ls.length
+        ? `<p class="dim">Nena writes to you at the end of every week.</p><div class="letters">${ls.map((l, i) => `<button type="button" class="letter-card${l.day > lettersRead() ? ' new' : ''}" data-i="${i}"><span class="lc-top"><b>${esc(l.title)}</b><small>Day ${l.day}</small></span><span class="lc-peek">${esc((l.text.split('\n\n')[1] || '').slice(0, 96))}…</span></button>`).join('')}</div>`
+        : `<p>No letters yet.</p><p class="dim">Nena writes her first letter after her first full day on the island, and then one at the end of every week.</p>`);
+        for (const c of body.querySelectorAll('.letter-card')) c.onclick = () => read(ls[+c.dataset.i]); };
+      const read = l => { body.innerHTML = `<button type="button" class="inline" id="letters-back">‹ All letters</button><article class="letter-paper" aria-label="${esc(l.title)}"><h2>${esc(l.title)}</h2><small>Day ${l.day}</small>${para(l.text)}</article>`;
+        $('letters-back').onclick = () => { list(); body.querySelector('.letter-card')?.focus(); }; $('letters-back').focus();
+        if (l.day > lettersRead()) { try { localStorage.setItem('nena-letters-read', String(Math.max(...ls.map(x => x.day)))); } catch {} } checkLetters(); };
+      list(); return;
+    }
     if (name === 'diary') {
       if (local) { body.innerHTML = `<h2>Her diary</h2>${standIn}${feedHtml()}`; return; }
       const days = await api('/api/diary');
@@ -588,7 +610,7 @@ async function show(name) {
         if (k === 'sound') body.querySelector('[data-set=volume]').disabled = !settings.sound;
       });
       $('set-name').onchange = () => { const v = $('set-name').value.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 16); if (!v) return; localStorage.setItem('nena-name', v); $('set-name').value = v; if (socket) { socket.close(); } };
-      $('set-guide').onclick = () => { close(); showGuide(); };
+      $('set-guide').onclick = () => { close(); tour(); };
       $('set-reset').onclick = () => { Object.assign(settings, DEFAULTS, { look: DEFAULTS.dots ? 'dots' : 'none' }); saveSettings(); for (const k of Object.keys(DEFAULTS)) applySettings(k); applySettings('look'); show('settings'); };
     } else if (name === 'board') {
       if (local) { body.innerHTML = `<h2>The noticeboard</h2>${standIn}`; return; }
@@ -658,6 +680,8 @@ new MutationObserver(() => { const h = $('panel-body').querySelector('h2'); if (
   grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end);
   phone.addEventListener('change', () => setH(SNAP[snap], false)); }
 $('close').onclick = close;
+
+var wasHome = false;   // was she in a room with you last frame (see homeSpot)
 
 // ---- keeping her in view: if a lamp, tree or building stands between the camera and Nena, the camera glides round
 // her to the nearest clear angle. It leaves you alone for a few seconds after you move the camera yourself.
@@ -835,6 +859,23 @@ function flyTo(x, z) {
   flight = { from: controls.target.clone(), fromCam: camera.position.clone(), to: new THREE.Vector3(x, 0.6, z), toCam: new THREE.Vector3(x, 0.6, z).add(off), t: 0 };
 }
 let flight = null;
+// the tour's island stops: glide over to a place and frame it, then back to following her at the end
+const tourCam = {
+  fly(key) {
+    if (!freeCam) $('cam').click();
+    let to, cam;
+    if (key === 'plaza') { to = new THREE.Vector3(0, 2, 0); cam = new THREE.Vector3(9, 17, 24); }
+    else if (key === 'balloon') { const b = new THREE.Vector3(BALLOON.x, 0, BALLOON.z), u = b.clone().normalize(), side = new THREE.Vector3(-u.z, 0, u.x);
+      to = b.clone().setY(7); cam = b.clone().addScaledVector(u, -24).addScaledVector(side, 8).setY(13); }
+    else if (['home', 'museum'].includes(key)) { const st = site(key), f = new THREE.Vector3(Math.sin(st.ry), 0, Math.cos(st.ry)), side = new THREE.Vector3(f.z, 0, -f.x);
+      to = new THREE.Vector3(st.x, 2.4, st.z); cam = to.clone().addScaledVector(f, 10.5).addScaledVector(side, 2.5).setY(5.2); }   // close in, in front of the trees, so you see the front of it
+    else { const p = PLACES[key], u = new THREE.Vector3(p.x, 0, p.z).normalize(), side = new THREE.Vector3(-u.z, 0, u.x);
+      to = new THREE.Vector3(p.x, 1, p.z); cam = to.clone().addScaledVector(u, -17).addScaledVector(side, 6).setY(11); }
+    flight = { from: controls.target.clone(), fromCam: camera.position.clone(), to, toCam: cam, t: 0, sp: 0.45 };
+  },
+  home() { if (freeCam) $('cam').click(); setView('follow'); },
+};
+const tour = () => { document.body.classList.add('touring'); showGuide(() => document.body.classList.remove('touring'), tourCam); };
 
 // ---- the noticeboard is clickable ---------------------------------------------------------
 const pickRay = new THREE.Raycaster(), ptr = new THREE.Vector2();
@@ -1038,7 +1079,7 @@ function frame() {
   const act = now?.activity || { phase: 'idle', action: 'idle', anim: 'stand' };
   if (qs.has('ride')) { act.phase = 'walking'; act.ride = true; }   // preview her on the robot
   if (qs.has('voyage')) { const [id, pr] = qs.get('voyage').split(':'), isl = TRIP_ISLES.find(i => i.id === id) || SKY_ISLANDS[0]; Object.assign(act, { action: 'voyage', anim: 'voyage', phase: 'doing', isle: isl.id, route: Object.keys(isl.spots).filter(k => k !== 'pad').slice(0, 4), progress: window.__world?.vp ?? Number(pr || 0.5), dur: ACTIONS.voyage.dur }); }   // preview a trip: ?voyage=wood:0.5
-  if (qs.has('act')) { const [a, pr] = qs.get('act').split(':'); if (ACTIONS[a]) Object.assign(act, { action: a, anim: ACTIONS[a].anim, phase: 'doing', progress: Number(pr ?? 0.5), label: ACTIONS[a].label }); }   // preview: doing something
+  if (qs.has('act')) { const [a, pr] = qs.get('act').split(':'); if (ACTIONS[a]) Object.assign(act, { action: a, anim: ACTIONS[a].anim, place: ACTIONS[a].place ?? act.place, phase: 'doing', progress: Number(pr ?? 0.5), label: ACTIONS[a].label }); }   // preview: doing something
   curAct = act;
   if (act.anim === 'voyage' && act.phase === 'doing' && !(qs.has('voyage') && !qs.has('voyrun'))) {   // her mind only reports progress every second or so: run it on between reports, and ease out the difference, so the balloon glides
     const t = performance.now(), dur = act.dur || ACTIONS.voyage.dur;
@@ -1065,14 +1106,20 @@ function frame() {
   else if (now) heading = now.heading;
   // you, walking about in first person: when you come close she notices you, turns to you and says hello
   { const me = walk?.where;
-    if (me && !voy && !(doing && act.anim === 'inside')) { const dx = me.x - pos.x, dz = me.z - pos.z, d = Math.hypot(dx, dz);
+    // (indoors she only says hello if you're in there with her, and awake)
+    if (me && !voy && !(doing && act.anim === 'inside' && !(homeSpot && act.action !== 'sleep'))) { const dx = me.x - pos.x, dz = me.z - pos.z, d = Math.hypot(dx, dz);
       if (d < 4.2 && Math.abs(me.y - pos.y) < 2.5) { if (!meet) { meet = { at: elapsed, emote: 'heart', pop: elapsed + 2.5, hop: elapsed + 0.6 }; nenaSays(greeting()); }
         meet.dx = dx; meet.dz = dz; meet.dy = me.y - pos.y; if (act.phase !== 'walking') heading = Math.atan2(dx, dz); }
       else if (meet && d > 6.5) meet = null;
-      const touch = matchMedia('(pointer: coarse)').matches; door = interiors?.update();   // a door you can go through comes first
+      const touch = matchMedia('(pointer: coarse)').matches; door = interiors?.update(dt);   // a door you can go through comes first
       if (door?.near) walk.setHint(touch ? door.text.replace('Press E to', 'Tap to') : door.text, door.go);
       else walk.setHint(meet ? (touch ? 'Tap to say hello' : 'Press E to say hello') : '', meet ? hello : null); }
-    else { meet = null; if (walk?.on) { door = interiors?.update(); walk.setHint(door?.near ? door.text : '', door?.go); } else door = interiors?.update(); } }
+    else { meet = null; if (walk?.on) { door = interiors?.update(dt); walk.setHint(door?.near ? door.text : '', door?.go); } else door = interiors?.update(dt); } }
+  // at home while you're in her house: she's in there with you, in bed, in her armchair, at her desk or in the kitchen
+  var homeSpot = doing && act.place && act.place === interiors?.inside ? interiors.spot(act.action) : null;   // (her house, or the museum)
+  if (homeSpot) { goal.copy(homeSpot.pos); pos.copy(goal); heading = homeSpot.heading; nena.root.rotation.y = heading; }
+  else if (wasHome) pos.copy(goal);   // you've gone out (or she has): back at the house at once, not gliding over from the room
+  wasHome = !!homeSpot;
   if (qs.has('face')) heading = Number(qs.get('face'));   // preview: which way she faces
   pos.lerp(goal, act.phase === 'walking' && vel.lengthSq() > 0 ? 1 - Math.exp(-dt * 14) : k);   // on the move: follow closely; settling: ease in
   let dh = heading - nena.root.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -1087,7 +1134,7 @@ function frame() {
     f.lookX = Math.max(-1, Math.min(1, Math.sin(rel) * 1.4)); f.lookY = Math.max(-0.6, Math.min(0.6, meet.dy * 0.3));
     f.happy = Math.max(f.happy || 0, 0.7); if (elapsed < meet.pop) f.emote = meet.emote; if (elapsed < meet.hop) f.bounce = 1; }
   nena.setFeeling(f);
-  const tool = nena.animate(dt, voy ? voy.act : act);
+  const tool = nena.animate(dt, voy ? voy.act : homeSpot ? { ...act, anim: homeSpot.anim } : act);
   // chopping: each blow shakes the tree; when she finishes, the tree comes down, away from her
   if (doing && act.anim === 'chop' && chopT) { if (tool?.hit) town.woodlot.hit(chopT); chopping = { t: chopT, p: act.progress ?? 0 }; }
   else if (chopping) { if (chopping.p > 0.7 || qs.has('act')) town.woodlot.fell(chopping.t, Math.atan2(chopping.t.x - pos.x, chopping.t.z - pos.z), now?.day ?? 0); chopping = null; chopT = null; }
@@ -1173,7 +1220,7 @@ function frame() {
 }
 frame();
 balloon.userData.noWalk = true;
-window.__world = { qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, guide: showGuide, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
+window.__world = { qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
 
 // Phone tab row scrolls sideways: fade the right edge until you reach the end, so it's clear there's more
 { const nav = document.getElementById('nav');
@@ -1181,7 +1228,7 @@ window.__world = { qs, wild, front, wx, balloon, bugs, get walk() { return walk;
   nav.addEventListener('scroll', edge, { passive: true }); addEventListener('resize', edge); edge(); }
 
 // First visit: a short welcome tour once the island has loaded (not for automated browsers)
-if (!guideSeen() && !navigator.webdriver) whenK(() => setTimeout(() => { if (!guideSeen()) showGuide(); }, 1800));
+if (!guideSeen() && !navigator.webdriver) whenK(() => setTimeout(() => { if (!guideSeen()) tour(); }, 1800));
 
 // opened from a shared view link: go to that spot in free camera
 if (qs.has('view')) { const v = qs.get('view').split(',').map(Number); if (v.length === 6 && v.every(Number.isFinite)) setTimeout(() => { if (!freeCam) $('cam').click(); camera.position.set(v[0], v[1], v[2]); controls.target.set(v[3], v[4], v[5]); controls.update(); }, 300); }
@@ -1207,7 +1254,7 @@ $('back-nena').onclick = () => (freeCam ? $('cam').click() : setView('follow'));
 const STICKER = { 'railroad worm': 'railroadworm', 'fire beetle': 'firebeetle', 'candle beetle': 'candlebeetle', cucubano: 'cucubano', 'glowing cockroach': 'glowroach', 'soldier beetle': 'soldierbeetle' };
 const BUG_EMOJI = { ladybird: '🐞', 'blue butterfly': '🦋', cricket: '🦗', 'stag beetle': '🪲', firefly: '✨', 'snow moth': '🦋', 'pond skater': '🦟', 'emerald dragonfly': '🪰' };
 const phone = initPhone({
-  show: p => show(p), openChart: () => $('map-btn').click(), guide: () => { close(); showGuide(); }, shareView,
+  show: p => show(p), openChart: () => $('map-btn').click(), guide: () => { close(); tour(); }, shareView,
   toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam, setView, getView: () => view,
   LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); },
   stampCount: () => (lifeData?.stamps || []).length, onOpen: () => camUI?.close(),
@@ -1219,8 +1266,8 @@ const phone = initPhone({
 });
 // walking about yourself, at her height (walk.js), from the camera button beside the phone
 var walk = createWalk({ camera, controls, scene, renderer, keys, town, sound, nena, onChange: on => { if (on && freeCam) $('cam').click(); $('back-nena').hidden = !on && !freeCam; if (on) $('back-nena').hidden = true; } });
-var interiors = createInteriors({ scene, walk, town, sound });
+var interiors = createInteriors({ scene, walk, town, sound, collection: () => qs.has('fullmuseum') ? Object.entries(SPECIES).reduce((m, [k, v]) => ((m[v.cat] ||= []).push(k), m), {}) : lifeData?.museum, species: SPECIES })   // ?fullmuseum: preview every exhibit, wasHome = false;
 var camUI = initCamera({ toggleWalk: () => walk.toggle(), isWalking: () => walk.on, toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam,
   setView, getView: () => view, LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); }, shareView,
   onOpen: () => phone.close(false) });
-new MutationObserver(() => phone.badge(!$('chat-dot').hidden)).observe($('chat-dot'), { attributes: true, attributeFilter: ['hidden'] });
+new MutationObserver(() => checkLetters()).observe($('chat-dot'), { attributes: true, attributeFilter: ['hidden'] });

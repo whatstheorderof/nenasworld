@@ -217,7 +217,7 @@ export const ACTIONS = {
   write_letter: A('writing a letter', 'home', 40, { calm: 0.25, joy: 0.15 }, 'sit', c => c.n.energy > 0.2, 'write to a neighbour', ['i have been meaning to write.']),
   // more of island life
   forage:     A('foraging', '@free', 30, { wonder: 0.2, calm: 0.15 }, 'peck', c => c.day, 'the season leaves things lying about', ['there is always something on the ground if you look.']),
-  drink_cocoa: A('having a cocoa', 'cafe', 40, { calm: 0.35, energy: 0.12, joy: 0.12 }, 'sit', c => c.day || c.hour < 23, 'the cocoa cart is open', ['something warm. sit. watch the square.']),
+  drink_cocoa: A('having a cocoa', 'cafe', 40, { calm: 0.35, energy: 0.12, joy: 0.12 }, 'sit', c => (c.day || c.hour < 23) && c.life.today('drink_cocoa', c.dayN) < 3, 'the cocoa cart is open', ['something warm. sit. watch the square.']),
   daily_board: A('checking the noticeboard', 'plaza', 15, { wonder: 0.1, joy: 0.1 }, 'stand', c => c.day && c.life.s.boardDay !== c.dayN, 'the noticeboard and lost-property box change every day', ['see what the board says today.']),
   trade_pearl: A('trading a scallop with Bo', '@npc:Bo', 30, { joy: 0.35 }, 'flap', c => c.life.count('scallop') > 0 && c.out('Bo'), 'Bo swaps scallops for pearls', ['Bo wants scallops. i want what Bo has.']),
   bury_coins: A('planting coins in the glowing spot', '@glow', 25, { wonder: 0.25 }, 'dig', c => c.has('glow') && c.life.s.coins >= 150, 'the ground is glowing somewhere', ['the ground is glowing. coins go in. apparently.']),

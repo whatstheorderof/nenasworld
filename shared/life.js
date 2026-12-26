@@ -2,6 +2,7 @@
 // what she has built and where she put it, her house, her scarves, her friendships.
 // Pure logic with an injected store, so the same code runs on the server and in the browser.
 import { SPECIES, MATERIAL_VALUE, RECIPES, SHOP, SCARVES, HOUSE_LOOKS, HOUSE_LOAN, SEASON_FIND, SONGS, STAMPS, STAMP_PROGRESS, FLAGS, BLOOMS, HATS, CLOTHES_PRICE, SKY, SKY_RARE, GLASSES, crossBloom, catchOne, calendar, isleBugs } from './data.js';
+import { noteForLetter } from './letters.js';
 import { NEIGHBOURS, CAMPERS, ISLETS, SKY_ISLANDS, TRIP_ISLES, FORAGE, WORLD, K, LAYOUT_K, SQUARE, freeSpot, freeNear, blocked } from './world.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -48,6 +49,7 @@ export class Life {
   sellable() { return this.spare().reduce((t, [, n, v]) => t + n * v, 0); }
   craftable() { return Object.entries(RECIPES).filter(([, need]) => Object.entries(need).every(([k, n]) => this.count(k) >= n)).map(([k]) => k); }
   decorHeld() { return Object.keys(RECIPES).filter(k => this.count(k) > 0); }
+  today(action, day) { const d = this.s.daily; return d && d.day === day ? d.n[action] || 0 : 0; }
   craftsOn(day) { const c = this.s.crafted; return c && c.day === day ? c.n : 0; }   // a few builds a day, so what she puts out stays put a while
   giftable() { return this.count('gift') > 0 || this.count('fruit') > 0 || this.count('shell') > 0; }
   fruitReady(day) { return this.s.shaken !== day; }
@@ -65,11 +67,14 @@ export class Life {
   finish(action, a, w) {
     const s = this.s, r = this.outcome(action, a, w);
     s.n[action] = (s.n[action] || 0) + 1;
+    if (s.daily?.day !== w.day) s.daily = { day: w.day, n: {} }; s.daily.n[action] = (s.daily.n[action] || 0) + 1;   // today's count of each thing
     if (a.ride) s.rides++;
     const extra = this.checkStamps(w.day);
     for (const [name, v] of Object.entries(s.friends)) if (v >= 10 && !this.count(`photo of ${name}`)) { this.add(`photo of ${name}`); s.cosy++; extra.push(`${name} gave her a framed photo`); }
-    if (!extra.length) return r;
-    return { ...(r || {}), text: [r?.text, ...extra].filter(Boolean).join('. '), lift: (r?.lift || 0) + 0.3, say: r?.say || 'a stamp!' };
+    const out = extra.length ? { ...(r || {}), text: [r?.text, ...extra].filter(Boolean).join('. '), lift: (r?.lift || 0) + 0.3, say: r?.say || 'a stamp!' } : r;
+    for (const x of extra) noteForLetter(s, 'stamp', { text: x, lift: 0.5 }, { day: w.day });   // stamps and gifts are worth a line
+    if (noteForLetter(s, action, out, w) && out) out.letter = true;   // the week is up: she has written you a letter
+    return out;
   }
   // Any stamps she has just earned. Returns lines for the diary.
   checkStamps(day) {
@@ -247,7 +252,7 @@ export class Life {
 
   summary() {
     const s = this.s;
-    return { coins: s.coins, items: s.items, museum: s.museum, bugbook: s.bugbook || {}, total: Object.keys(SPECIES).length, decor: s.decor.length, house: s.house, loan: HOUSE_LOAN[s.house.level] || null, friends: s.friends, turnips: s.turnips, turnipPrice: s.turnipPrice, photos: s.photos, shaken: s.shaken, songs: s.songs, stamps: s.stamps, cosy: s.cosy, tune: s.tune, hot: s.hot, golden: s.golden, rides: s.rides, blooms: s.blooms, camper: s.camper, metCampers: s.metCampers, islets: s.islets, farVisited: s.farVisited || {}, inspo: s.inspo || [], sky: s.sky || [], hats: s.look.hats || [0], glasses: s.look.glasses_owned || [0], stampDays: s.stampDays || {}, drawings: s.drawings || [], photoLog: s.photoLog || [], dishes: s.dishes || [], flag: s.look.flag || 0, postcards: s.postcards || [], stampProg: Object.fromEntries(STAMPS.filter(st => STAMP_PROGRESS[st.id] && !s.stamps.includes(st.id)).map(st => { try { const [h, n] = STAMP_PROGRESS[st.id](s); return [st.id, [Math.min(h, n), n]]; } catch { return [st.id, null]; } })) };
+    return { letters: (s.letters || []).slice(-12).reverse(), coins: s.coins, items: s.items, museum: s.museum, bugbook: s.bugbook || {}, total: Object.keys(SPECIES).length, decor: s.decor.length, house: s.house, loan: HOUSE_LOAN[s.house.level] || null, friends: s.friends, turnips: s.turnips, turnipPrice: s.turnipPrice, photos: s.photos, shaken: s.shaken, songs: s.songs, stamps: s.stamps, cosy: s.cosy, tune: s.tune, hot: s.hot, golden: s.golden, rides: s.rides, blooms: s.blooms, camper: s.camper, metCampers: s.metCampers, islets: s.islets, farVisited: s.farVisited || {}, inspo: s.inspo || [], sky: s.sky || [], hats: s.look.hats || [0], glasses: s.look.glasses_owned || [0], stampDays: s.stampDays || {}, drawings: s.drawings || [], photoLog: s.photoLog || [], dishes: s.dishes || [], flag: s.look.flag || 0, postcards: s.postcards || [], stampProg: Object.fromEntries(STAMPS.filter(st => STAMP_PROGRESS[st.id] && !s.stamps.includes(st.id)).map(st => { try { const [h, n] = STAMP_PROGRESS[st.id](s); return [st.id, [Math.min(h, n), n]]; } catch { return [st.id, null]; } })) };
   }
   freeSpot() { return freeSpot(this.s.decor); }
 }

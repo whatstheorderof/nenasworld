@@ -212,6 +212,7 @@ export function kitBuilding(name, swap = {}) {
     const poles = []; root.traverse(o => { if (o.isMesh && /Pole/.test(o.name)) poles.push(new THREE.Box3().setFromObject(o).applyMatrix4(inv)); });
     root.traverse(o => {
       if (!o.isMesh) { if (o !== root) anchors[o.name.replace(/\d{3}$/, '')] = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); return; }
+      if (/_SignPanel/.test(o.name) && !anchors.signPanel) anchors.signPanel = new THREE.Box3().setFromObject(o).applyMatrix4(inv);   // where the name goes
       const lp = owner(o), key = lp ? lives.get(lp) : 'body';
       const g = plain(o.geometry); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(lp ? lp.matrixWorld.clone().invert() : inv, o.matrixWorld));
       const fl = FLUTTER.test(o.name); if (fl) clothWeights(g, o.name, lp ? [] : poles);

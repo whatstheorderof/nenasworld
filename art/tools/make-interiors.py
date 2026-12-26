@@ -202,9 +202,13 @@ def nena_house():
     R.box((-1.5, 2.4, lz + 0.3), (2.2, 1.4, 0.45), MINT, part=up); [R.ball((-2.2 + k * 0.7, 2.6, lz + 0.65), (0.3, 0.15, 0.25), [PINK, YELLOW, PINK_L][k], part=up) for k in range(3)]
     R.cyl((1.6, 2.5, lz + 0.8), 0.1, 1.6, NAVY, part=up, verts=8, rot=(0.5, 0, 0.3)); R.cyl((1.6, 2.75, lz + 1.5), 0.16, 0.5, NAVY, part=up, verts=10, rot=(0.5, 0, 0.3))   # her telescope
     R.marker('Light_loft', (0, 2.0, lz + 1.6))
+    # where Nena is when she's at home: the game puts her at one of these (facing the marker's -Y, which is the game's +Z)
+    R.marker('Nena_bed', (bx, by - 0.75, 0.95), 0); R.marker('Nena_chair', (ax, ay - 0.05, 0.5), 0)
+    R.marker('Nena_desk', (dx2, dy2 - 0.8, 0.62), math.pi); R.marker('Nena_kitchen', (kx, ky + 0.85, 0), 0); R.marker('Nena_window', (1.6, y0 + 0.9, 0), 0)
     return R
 
-rooms = [nena_house()]
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interior-museum.py')).read())
+rooms = [nena_house(), museum()]
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(OUT_BLEND))
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT_GLB), use_selection=True, export_format='GLB', export_yup=True, export_apply=True)

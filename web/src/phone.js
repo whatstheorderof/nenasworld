@@ -19,9 +19,10 @@ const G = {
   help: `<circle cx="12" cy="12" r="7.5" ${W}/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7M12 16.2h.01" ${W}/>`,
   bugbook: `<ellipse cx="12" cy="13.5" rx="4.6" ry="6" ${W}/><path d="M12 7.5v12M9.5 6.2L8 4.2M14.5 6.2L16 4.2M7.4 11H4.8M7.4 15H4.8M16.6 11h2.6M16.6 15h2.6" ${W}/><circle cx="10" cy="11.5" r="1" fill="#fff"/><circle cx="14" cy="11.5" r="1" fill="#fff"/>`,
   share: `<path d="M12 14.5V4.5M8.5 8L12 4.5 15.5 8" ${W}/><path d="M6.5 11.5v7h11v-7" ${W}/>`,
+  letters: `<rect x="4" y="6.5" width="16" height="11.5" rx="1.5" ${W}/><path d="M4.5 7.5l7.5 5.5 7.5-5.5" ${W}/><path d="M12 16.3c-1.6-1-2.4-1.8-2.4-2.6a1.1 1.1 0 0 1 2.4-.5 1.1 1.1 0 0 1 2.4.5c0 .8-.8 1.6-2.4 2.6z" fill="#fff"/>`,
 };
 const APPS = [
-  ['diary', 'Diary', '#f2792e'], ['feed', 'Lately', '#4fa3e0'], ['chat', 'Chat', '#3fae6a'],
+  ['diary', 'Diary', '#f2792e'], ['letters', 'Letters', '#c2577a'], ['feed', 'Lately', '#4fa3e0'], ['chat', 'Chat', '#3fae6a'],
   ['leave', 'Leave a note', '#e0607e'], ['stamps', 'Stamps', '#e0a91c'], ['things', 'Belongings', '#a0703f'],
   ['makes', 'Creations', '#8a62d0'], ['memory', 'Memories', '#d4577c'], ['chart', 'Sea chart', '#2d9c93'],
   ['share', 'Share', '#3794a8'], ['world', 'World diary', '#3a73c4'], ['settings', 'Settings', '#6c7489'],
@@ -46,7 +47,7 @@ export function initPhone(api) {
   ph.innerHTML = `<div class="ph-case"><div class="ph-screen">
       <div class="ph-bar" aria-hidden="true"><span class="ph-wx"></span><b class="ph-time"></b><span class="ph-day"></span></div>
       <h2 id="ph-title">Phone</h2>
-      <div class="ph-home"><div class="ph-grid">${APPS.map(([id, name, c]) => `<button type="button" class="ph-app" data-app="${id}" style="--c:${c}"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">${G[id]}</svg>${id === 'chat' ? '<i class="ph-dot" hidden></i>' : ''}</span><span class="lbl">${name}</span></button>`).join('')}</div></div>
+      <div class="ph-home"><div class="ph-grid">${APPS.map(([id, name, c]) => `<button type="button" class="ph-app" data-app="${id}" style="--c:${c}"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true">${G[id]}</svg>${id === 'letters' ? '<i class="ph-dot" hidden></i>' : ''}${id === 'chat' ? '<i class="ph-dot" hidden></i>' : ''}</span><span class="lbl">${name}</span></button>`).join('')}</div></div>
       <div class="ph-sub" hidden><button type="button" class="ph-back" aria-label="Back to the apps">‹ Back</button><div class="ph-subbody"></div></div>
     </div><button type="button" class="ph-close" aria-label="Put away the phone">Put away</button></div>`;
   document.body.append(btn, ph);
@@ -88,7 +89,8 @@ export function initPhone(api) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && !ph.hidden) { e.stopPropagation(); if (!sub.hidden) { backHome(); ph.querySelector('.ph-app')?.focus(); } else close(); } }, true);
   addEventListener('pointerdown', e => { if (!ph.hidden && !ph.contains(e.target) && !btn.contains(e.target)) close(false); });
   setInterval(() => { if (!ph.hidden) tick(); }, 2000);
-  return { open, close, badge: on => { for (const d of document.querySelectorAll('#phone-btn .ph-dot, #phone .ph-dot')) d.hidden = !on; } };
+  return { open, close, badge: on => { for (const d of document.querySelectorAll('#phone-btn .ph-dot, #phone [data-app=chat] .ph-dot')) d.hidden = !on; },
+    letterDot: on => { const d = ph.querySelector('[data-app=letters] .ph-dot'); if (d) d.hidden = !on; } };
 }
 
 // The camera has its own button beside the phone: walk about at her height, fly freely, pick a view or a filter, share the view.
