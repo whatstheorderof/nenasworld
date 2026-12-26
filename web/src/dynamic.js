@@ -4,13 +4,12 @@ import * as THREE from 'three';
 import { makeTree, dropTree, stageForAge } from './trees.js';
 import { pastel } from './palette.js';
 import { whenKit, kitParts, kitModel } from './kit.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadModel } from './models.js';
 
 // Nena's friends, modelled in art/friends.blend (art/tools/make-friends.py): each one has legs, a head and a tail
 // (and wings for the birds) that move on their own. Loaded once the island is in; until then the older models stand in.
 let friendsGltf = null; const friendWaiters = [], friendMats = new Map();
-whenKit(() => setTimeout(() => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(`${import.meta.env.BASE_URL}models/friends.glb`,
+whenKit(() => setTimeout(() => loadModel('friends',
   g => { friendsGltf = g; friendWaiters.splice(0).forEach(f => f()); }, undefined, e => console.warn('[friends]', e)), 400));
 const whenFriends = f => (friendsGltf ? f() : friendWaiters.push(f));
 function friendModel(kind) {

@@ -57,7 +57,7 @@ export function writeLetter(s, k, day, first) {
   else lines.push(pickFrom(['Another week on the island is done, so I am writing to tell you about it.', 'It is the end of the week, and I saved some things up to tell you.', 'Here is my week. I wrote it all down so I would not forget.'], seed));
   if (best.length) lines.push(`${first ? 'Today' : 'This week'} I ${list(best)}.`);
   if (busy && busy[1] > 1) lines.push(`I spent a lot of time ${ACTIONS[busy[0]].label}${busy[1] > 3 && busy[1] <= 12 ? ` (${busy[1]} times!)` : ''}.`);
-  if (memory) lines.push(`The bit I keep thinking about: ${firstBits(memory).replace(/[.!]*$/, '')}.`);
+  if (memory) lines.push(`The bit I keep thinking about: ${firstBits(memory).replace(/[.!]*$/, '').replace(/: /g, ', ')}.`);
   if (gave > 0) lines.push(`I gave the museum ${gave === 1 ? 'one new thing' : `${gave} new things`}. It has ${inMuseum(s)} of ${total} now.`);
   if (stamps > 0) lines.push(stamps === 1 ? 'I earned a new stamp for my book.' : `I earned ${stamps} new stamps for my book.`);
   if (coins > 5000) lines.push('My coin jar is a LOT heavier.'); else if (coins > 150) lines.push(`My coin jar is ${coins} coins heavier.`); else if (coins < -150) lines.push('I spent quite a lot of coins. It was worth it.');

@@ -492,11 +492,14 @@ body.walking #status, body.walking #back-nena { display: none !important; }
 @media (max-width: 700px) {
   #cam-btn { right: 128px; bottom: calc(10px + env(safe-area-inset-bottom)); width: 50px; height: 46px; border-width: 2.5px; box-shadow: 0 3px 0 var(--line); }
   #campop { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom)); width: min(330px, calc(100vw - 20px)); animation: none; }
-  #walkhelp { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: calc(100vw - 20px); font-size: 12px; white-space: nowrap; }
+  #walkhelp { top: calc(10px + env(safe-area-inset-top)); bottom: auto; left: 10px; right: 10px; transform: none; width: fit-content; max-width: none; margin: 0 auto; flex-wrap: wrap; justify-content: center; gap: 6px 8px; padding: 8px 12px 10px; border-radius: 20px; font-size: 12px; }   /* no transform, so Jump can sit by your thumb */
+  #walkhelp span { flex-basis: 100%; text-align: center; }
+  #walkhelp button, #walkhelp b, #walkhelp .robot { min-height: 36px; padding: 5px 14px; display: inline-flex; align-items: center; }
+  #walkhelp b[hidden] { display: none; }
 }
 #walkhelp b { padding: 4px 11px; background: #ffd93b; border: 2.5px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 900; cursor: pointer; animation: ph-up .25s; }
 #walkhelp b[hidden] { display: none; }
-#walkhelp .jump { position: fixed; right: 20px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 72px; height: 72px; border-radius: 50%; padding: 0; font-size: 15px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--line); }
+#walkhelp .jump { justify-content: center; position: fixed; right: 20px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 72px; height: 72px; border-radius: 50%; padding: 0; font-size: 15px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--line); }
 #walkhelp .robot { flex: none; padding: 5px 12px; background: #ffe3f2; color: var(--ink); border: 2.5px solid var(--line); border-radius: 999px; font-weight: 900; font-size: 13px; }
 #walkhelp .robot[aria-pressed=true] { background: #ff9ad5; }
 /* going through a door: a quick fade to black */
@@ -518,4 +521,6 @@ body.calm #doorfade { transition: none; }
 .letter-paper p { margin: 0 0 28px; }
 .letter-paper p:last-child { margin-bottom: 0; }
 
-body.touring #camhelp { display: none; }   /* the tour drives the camera; no need for the free-camera keys */
+body.touring #camhelp, body.touring #back-nena { display: none !important; }   /* the tour drives the camera; no need for the free-camera keys */
+
+@media (min-width: 701px) and (max-width: 1180px) { #camhelp { max-width: calc(100vw - 500px); white-space: normal; text-align: center; } }   /* clear of the buttons in the corner */

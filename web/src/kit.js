@@ -1,21 +1,19 @@
 // The island's model kit, made in Blender (art/island.blend -> web/public/models/island.glb).
 // Each asset is merged into one mesh per material so a hundred trees stay cheap to draw.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   // models are meshopt-compressed
+import { loadModel } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pastel } from './palette.js';
 
 let roots = null, farReady = false;
 const waiting = [], farWaiting = [], merged = {}, mats = {};
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // The home island's models come first (island.glb); the far islands (far.glb, most of the bytes) stream in after.
-loader.load(`${import.meta.env.BASE_URL}models/island.glb`, gltf => {
+loadModel('island', gltf => {
   roots = {}; for (const o of gltf.scene.children) roots[o.name] = o;
   gltf.scene.updateMatrixWorld(true);
   for (const f of waiting.splice(0)) try { f(); } catch (e) { console.warn('[kit]', e); }
   loading(1, true);
-  loader.load(`${import.meta.env.BASE_URL}models/far.glb`, far => {
+  loadModel('far', far => {
     far.scene.updateMatrixWorld(true); for (const o of [...far.scene.children]) roots[o.name] = o;
     farReady = true; for (const f of farWaiting.splice(0)) try { f(); } catch (e) { console.warn('[kit]', e); }
   }, undefined, err => console.warn('[kit] far islands did not load, keeping the simple ones', err));
@@ -26,7 +24,7 @@ function loading(frac, done, bytes = 0) {
   const el = document.getElementById('loading'); if (!el) return;
   if (done) { el.classList.add('done'); setTimeout(() => el.remove(), 700); return; }
   el.hidden = false;
-  el.querySelector('i').style.width = frac != null ? `${Math.round(frac * 100)}%` : `${Math.min(95, bytes / 26000)}%`;   // no size from the server: about 2.5 MB
+  el.querySelector('i').style.width = frac != null ? `${Math.round(frac * 100)}%` : `${Math.min(95, bytes / 5200)}%`;   // no size from the server: about half a megabyte squeezed
 }
 
 // Compressed models store positions as packed integers; unpack to plain floats before transforming.

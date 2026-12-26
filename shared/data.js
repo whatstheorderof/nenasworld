@@ -173,7 +173,7 @@ export const ACTIONS = {
   stargaze:   A('watching the sky', 'lookout', 50, { calm: 0.5, wonder: 0.2 }, 'lookup', any, 'look at the sky', ['i want to see how far up it goes.']),
   watch_film: A('watching a film', 'cinema', 90, { joy: 0.4, wonder: 0.3, energy: -0.05 }, 'inside', c => c.n.energy > 0.2, 'something is showing', ['i want to sit in the dark and watch something.']),
   sunbathe:   A('lying on the sand', 'beach', 45, { calm: 0.4, energy: 0.1 }, 'lie', c => c.day && c.weather === 'clear' && c.cal.season !== 3, 'the sand is warm', ['warm sand. that is the whole plan.']),
-  snowman:    A('building a snowman', 'igloo', 60, { joy: 0.45, energy: -0.12 }, 'flap', c => c.n.energy > 0.3, 'there is always snow by the igloo', ['the snow is the packing kind.']),
+  snowman:    A('building a snowman', 'igloo', 60, { joy: 0.45, energy: -0.12 }, 'flap', c => c.n.energy > 0.3 && c.life.today('snowman', c.dayN) < 2, 'there is always snow by the igloo', ['the snow is the packing kind.']),
   stretch:    A('doing morning stretches', 'plaza', 30, { energy: 0.12, joy: 0.12, calm: 0.1 }, 'flap', c => c.day && c.hour < 10, 'morning stretches in the square', ['arms up. well. flippers up.']),
   take_photo: A('taking a photo', '@free', 18, { wonder: 0.12, joy: 0.1 }, 'stand', c => c.day, 'find a nice view and keep it', ['i want to remember how this looks.']),
   read_mail:  A('reading her mail', 'plaza', 22, { joy: 0.25, wonder: 0.1 }, 'peck', c => c.mail > 0, 'something is waiting in the mailbox', ['someone left me something!', 'the mailbox flag is up.']),
@@ -194,7 +194,7 @@ export const ACTIONS = {
   // museum and shop
   donate:     A('giving finds to the museum', 'museum', 40, { wonder: 0.3, joy: 0.3 }, 'stand', c => c.life.newFinds().length > 0, 'she is carrying things the museum has not got', ['the museum does not have this one yet.']),
   visit_museum: A('looking round the museum', 'museum', 60, { wonder: 0.4, calm: 0.2 }, 'inside', c => c.life.museumCount() > 2, 'see the collection so far', ['i want to look at what i found.']),
-  sell:       A('selling things at the shop', 'shop', 30, { joy: 0.15 }, 'stand', c => c.life.sellable() >= 60, 'her pockets are full of things to sell', ['my pockets are full.']),
+  sell:       A('selling things at the shop', 'shop', 30, { joy: 0.15 }, 'stand', c => c.life.sellable() >= 60 && c.life.today('sell', c.dayN) < 2, 'her pockets are full of things to sell', ['my pockets are full.']),
   buy:        A('shopping', 'shop', 35, { joy: 0.25, wonder: 0.1 }, 'stand', c => c.life.s.coins >= 80 && c.life.s.shopDay !== c.dayN, 'she has coins to spend', ['i have coins. the shop has things.']),
   buy_turnips: A('buying turnips', 'shop', 25, { wonder: 0.15 }, 'stand', c => c.cal.weekday === 0 && c.hour < 12 && c.life.s.coins >= 100 && !c.life.s.turnips.n, 'the turnip seller is here this morning', ['turnips. everyone says buy low.']),
   sell_turnips: A('selling her turnips', 'shop', 25, { joy: 0.3 }, 'stand', c => c.life.s.turnips.n > 0 && (c.life.s.turnipPrice > c.life.s.turnips.paid * 1.15 || c.cal.weekday === 6), 'turnip prices look good (or they are about to spoil)', ['the turnip price is up. now.']),

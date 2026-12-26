@@ -2,6 +2,7 @@
 // windows and signs at night. Everything is first built from primitives; models made in
 // Blender (kit.js) replace them as soon as they load. Positions come from shared/world.js
 // so the mind and the picture agree.
+import { softLight } from './lights.js';
 import * as THREE from 'three';
 import { PLACES, WORLD, RIVER, BEACH, NEIGHBOURS, ORCHARD_TREES, WOODLOT, ISLETS, BIG_ROCK, CLOCK, isletPos, site, PATHS, SQUARE, SQUARE_SEATS, BOARD, FLAG, RING, OBSTACLES, BALLOON, onPath, STREAM, STREAM_A, nearRiver as riverBand } from '../../shared/world.js';
 import { drawPicture } from './art.js';
@@ -161,7 +162,7 @@ export function buildTown() {
     // the Blender lamp replaces the simple one (the torch keeps its live flame)
     const model = { classic: 'LampClassic', globes: 'LampTriple', hanging: 'LampHanging', bollard: 'LampBollard', torch: 'LampTorch' }[kind], light = warm();
     whenKit(() => { const m = kitModel(model, { glow_lampwarm: light }); if (!m) return; for (const c of [...g.children]) if (!c.userData.keep) g.remove(c); g.add(m); });
-    if (lamps.length < 14 && kind !== 'bollard') { const l = new THREE.PointLight(kind === 'torch' ? 0xff9a4a : 0xffc870, 0, 12, 1.8); l.position.set(x, top * tall, z); town.add(l); lamps.push(l); }
+    if (lamps.length < 14 && kind !== 'bollard') { const l = softLight(kind === 'torch' ? 0xff9a4a : 0xffc870, 0, 12, 1.8); l.position.set(x, top * tall, z); town.add(l); lamps.push(l); }
     return g;
   }
   const petalMats = {}, petalMat = c => petalMats[c] ||= new THREE.MeshLambertMaterial({ color: pastel(c), flatShading: true });
@@ -860,7 +861,7 @@ export function buildTown() {
         void main() { float d = length(gl_PointCoord - 0.5); float halo = smoothstep(0.5, 0.0, d); halo *= halo; float core = smoothstep(0.16, 0.0, d);
           gl_FragColor = vec4(vCol * (0.8 + 1.6 * core), (halo * 0.7 + core) * vA); }` });
     bigTree.fly = new THREE.Points(fgeo, bigTree.flies); bigTree.fly.frustumCulled = false; bigTree.fly.userData.keep = true; g.add(bigTree.fly);
-    bigTree.glow = new THREE.PointLight(0xffd88a, 0, 22, 2); bigTree.glow.position.set(0, 7.5, -1.5); bigTree.glow.userData.keep = true; g.add(bigTree.glow);   // a soft warm wash on the tree at night
+    bigTree.glow = softLight(0xffd88a, 0, 22, 2); bigTree.glow.position.set(0, 7.5, -1.5); bigTree.glow.userData.keep = true; g.add(bigTree.glow);   // a soft warm wash on the tree at night
   }
   function tickPetals(t, dt, wind) {
     for (const m of town.userData.fallMist || []) { const b = m.userData.base, ph = m.userData.ph; m.position.set(b.x + Math.sin(t * 0.3 + ph) * 1.2, b.y + Math.sin(t * 0.5 + ph) * 0.8, b.z + Math.cos(t * 0.27 + ph) * 1.2); m.scale.setScalar(1 + Math.sin(t * 0.6 + ph) * 0.12); }   // the mist billows

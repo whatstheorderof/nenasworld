@@ -2,8 +2,7 @@
 // loaded (or if it cannot load) a simple stand-in built from primitives is shown.
 // Poses are worked out here every frame; her face shows whatever feeling she is given.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   // models are meshopt-compressed
+import { loadModel } from './models.js';
 import { whenKit, kitParts } from './kit.js';
 
 const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
@@ -131,7 +130,7 @@ export function buildNena() {
   const showEmote = name => { if (name === emoteNow) return; emoteNow = name; emoteAge = 0; if (!name) { emote.visible = false; return; } emote.material.map = emoteTex[name] ||= emoteTexture(name); emote.material.needsUpdate = true; emote.visible = true; };
 
   // ---- load her real model ----
-  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(`${import.meta.env.BASE_URL}models/nena.glb`, gltf => {
+  loadModel('nena', gltf => {
     const mats = {};
     gltf.scene.traverse(o => { if (!o.isMesh) return; const m = o.material, key = m.name;
       o.material = mats[key] ||= (key === 'nena_shine' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null }));

@@ -3,6 +3,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 
@@ -70,24 +71,38 @@ const outbox = new Outbox({ load: () => memory.readJson('outbox.json', null), sa
 brain.outbox = outbox;
 brain.onOutside = (it, view) => log.outside(it, view);
 setInterval(() => { outbox.expire(); outbox.dispatch(HANDS).catch(e => console.error('[outbox]', e)); }, 5000);
-const creator = req => { const key = process.env.CREATOR_KEY; return !!key && req.headers['x-creator-key'] === key; };
+const sha = s => crypto.createHash('sha256').update(String(s)).digest();
+const creator = req => { const key = process.env.CREATOR_KEY; return !!key && crypto.timingSafeEqual(sha(req.headers['x-creator-key'] || ''), sha(key)); };
 async function body(req, max = 6000) { let b = ''; for await (const c of req) { b += c; if (b.length > max) throw new Error('Too long.'); } return JSON.parse(b || '{}'); }
 
 // ---- loops ---------------------------------------------------------------
+// one bad moment must never stop her world: each loop reports its own trouble and carries on
+const guard = (name, fn) => { let quiet = 0; return () => { try { fn(); } catch (e) { if (Date.now() > quiet) { quiet = Date.now() + 60000; console.error(`[${name}]`, e); } } }; };
 let last = Date.now();
-setInterval(() => { const t = Date.now(); world.tick(Math.min(0.25, (t - last) / 1000)); last = t; }, 50);
+setInterval(guard('world', () => { const t = Date.now(), dt = Math.min(0.25, (t - last) / 1000); last = t; world.tick(dt); }), 50);
 setInterval(() => brain.beat().catch(e => console.error('[brain]', e)), 1000);
-setInterval(() => broadcast({ type: 'now', now: now() }), 200);
-setInterval(() => log.sample(world.view(), world.activity?.place), 2000);   // the world diary notes each hour
+// her live state: five times a second while she is on the move or something has changed, once a second otherwise
+let sentAt = 0, sentKey = '';
+setInterval(guard('live', () => {
+  if (!sockets.size) return;
+  const n = now(), key = `${n.pos.x},${n.pos.z},${n.say},${n.thought},${n.activity?.action},${n.activity?.phase},${n.mail},${world.visitors.map(v => `${v.x},${v.z},${v.wave},${v.sayAt || 0}`).join(';')}`;
+  if (key === sentKey && Date.now() - sentAt < 1000) return;
+  sentKey = key; sentAt = Date.now(); broadcast({ type: 'now', now: n });
+}), 200);
+setInterval(guard('diary', () => log.sample(world.view(), world.activity?.place)), 2000);   // the world diary notes each hour
 const save = () => { memory.writeJson('state.json', world.snapshot()); memory.writeJson('feed.json', feed); memory.writeJson('chat.json', chat); life.store.save(life.s); log.flush(); };
-setInterval(save, 30000);
+setInterval(guard('save', save), 30000);
 const keep = () => vault.push().then(n => n && console.log(`[vault] saved ${n} files`)).catch(e => console.error('[vault]', e.message));
-if (vault.on) setInterval(() => { save(); keep(); }, Number(process.env.VAULT_MINUTES || 15) * 60000);
+if (vault.on) setInterval(guard('vault', () => { save(); keep(); }), Number(process.env.VAULT_MINUTES || 15) * 60000);
 let stopping = false;
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => {   // a restart or redeploy: save everything first
-  if (stopping) return; stopping = true; save();
+process.on('unhandledRejection', e => console.error('[unhandled]', e));
+process.on('uncaughtException', e => { console.error('[crash]', e); shutdown(1); });   // save, then let the host start her again
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => shutdown(0));   // a restart or redeploy: save everything first
+async function shutdown(code) {
+  if (stopping) return; stopping = true; try { save(); } catch (e) { console.error('[save]', e); }
   if (vault.on) await Promise.race([keep(), new Promise(r => setTimeout(r, 20000))]);
-  process.exit(0); });
+  process.exit(code);
+}
 
 // ---- http ----------------------------------------------------------------
 const lastPost = new Map();
@@ -97,8 +112,9 @@ const json = (res, code, body) => {
 };
 const tidy = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+const server = http.createServer((req, res) => handle(req, res).catch(e => { console.error('[http]', e.message); if (!res.headersSent) json(res, 500, { error: 'Something went wrong.' }); else res.end(); }));
+async function handle(req, res) {
+  let url; try { url = new URL(req.url, 'http://x'); } catch { return json(res, 400, { error: 'Bad address.' }); }
   if (req.method === 'OPTIONS') return json(res, 204, {});
   if (req.method === 'GET') {
     if (url.pathname === '/api/now') return json(res, 200, now());
@@ -131,8 +147,7 @@ const server = http.createServer(async (req, res) => {
   }
   // feedback on a day of the world diary: only Nena's creator, with CREATOR_KEY
   if (req.method === 'POST' && url.pathname === '/api/world/feedback') {
-    const key = process.env.CREATOR_KEY;
-    if (!key || req.headers['x-creator-key'] !== key) return json(res, 403, { error: 'Only her creator can leave feedback here.' });
+    if (!creator(req)) return json(res, 403, { error: 'Only her creator can leave feedback here.' });
     let body = ''; for await (const chunk of req) { body += chunk; if (body.length > 6000) return json(res, 413, { error: 'Too long.' }); }
     let d; try { d = JSON.parse(body); } catch { return json(res, 400, { error: 'Bad JSON.' }); }
     const day = Math.floor(Number(d.day)); if (!day) return json(res, 400, { error: 'Which day?' });
@@ -149,23 +164,26 @@ const server = http.createServer(async (req, res) => {
     let data; try { data = JSON.parse(body); } catch { return json(res, 400, { error: 'Bad JSON.' }); }
     const name = tidy(data.name, 24), text = tidy(data.text, 240);
     if (!name || !text) return json(res, 400, { error: 'A name and a message, please.' });
-    lastPost.set(ip, Date.now());
+    lastPost.set(ip, Date.now()); if (lastPost.size > 2000) for (const [k, t] of lastPost) if (Date.now() - t > 15000) lastPost.delete(k);
     memory.addNote(name, text);
     world.bump(0.15); brain.nudge();
     broadcast({ type: 'mail', count: memory.unread().length });
     return json(res, 200, { ok: true });
   }
   json(res, 404, { error: 'Not found.' });
-});
+}
 
 // Visitors: everyone with the page open is a little gull on the island. They can fly
 // about (double-click) and wave. Nena notices them; they cannot steer her.
-const wss = new WebSocketServer({ server, maxPayload: 2000 });
+const wss = new WebSocketServer({ server, maxPayload: 2000, perMessageDeflate: { threshold: 256, zlibDeflateOptions: { level: 4, memLevel: 7 } } });   // her state is mostly the same words again and again, so it squeezes well
 const visitors = new Map();
 let nextId = 1, lastHello = 0;
 const publish = () => { world.visitors = [...visitors.values()].slice(0, 24); };
+// people whose connection quietly died (a closed laptop, a lost signal) would stay as ghost gulls: check on everyone
+setInterval(guard('ping', () => { for (const ws of sockets) { if (ws.quiet) { ws.terminate(); continue; } ws.quiet = true; ws.ping(); } }), 30000);
 wss.on('connection', ws => {
-  sockets.add(ws);
+  if (sockets.size >= 400) return ws.close(1013, 'Full just now.');
+  sockets.add(ws); ws.on('pong', () => { ws.quiet = false; });
   const id = nextId++, a = Math.random() * 6.283;
   let msgs = 0, windowStart = Date.now();
   ws.send(JSON.stringify({ type: 'hello', you: id, now: now(), feed: feed.slice(-30), chat: chat.slice(-60) }));
@@ -174,6 +192,7 @@ wss.on('connection', ws => {
     if (Date.now() - windowStart > 1000) { windowStart = Date.now(); msgs = 0; }
     if (++msgs > 6) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object') return;
     if (m.type === 'hello' && !visitors.has(id) && visitors.size < 60) {
       const name = String(m.name || '').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 16) || `gull${id}`;
       visitors.set(id, { id, name, x: Math.cos(a) * 5, z: Math.sin(a) * 5, wave: 0 }); publish();

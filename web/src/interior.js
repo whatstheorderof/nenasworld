@@ -2,17 +2,16 @@
 // The rooms are modelled in art/interiors.blend (art/tools/make-interiors.py), loaded the first time you go in, and
 // set far away from the island so nothing outside shows. Walk back to the door (or press E there) to go out again.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadModel } from './models.js';
+import { softLight } from './lights.js';
 
 const AWAY = new THREE.Vector3(3000, 0, 3000);   // where the rooms are, well past everything else
 const ROOMS = { home: { model: 'Interior_Home', name: "Nena's house" }, museum: { model: 'Interior_Museum', name: 'the museum' } };
 
-export function createInteriors({ scene, walk, town, sound, collection = () => null, species = {} }) {
+export function createInteriors({ scene, walk, town, sound, lights, collection = () => null, species = {} }) {
   let gltf = null, loading = null, inside = null, fade = null, busy = false;
   const rooms = {};
-  const load = () => loading ||= new Promise((ok, no) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    .load(`${import.meta.env.BASE_URL}models/interiors.glb`, g => { gltf = g; ok(g); }, undefined, no));
+  const load = () => loading ||= new Promise((ok, no) => loadModel('interiors', g => { gltf = g; ok(g); }, undefined, e => { loading = null; no(e); }));   // (a failed download can be tried again at the door)
 
   function room(key) {
     if (rooms[key]) return rooms[key];
@@ -24,15 +23,16 @@ export function createInteriors({ scene, walk, town, sound, collection = () => n
         : glass ? new THREE.MeshLambertMaterial({ color: m.color, transparent: true, opacity: /water/.test(m.name) ? 0.28 : 0.1, depthWrite: false, side: THREE.DoubleSide })   // tank water and glass you see through
         : new THREE.MeshLambertMaterial({ color: m.color, flatShading: true })).get(k);
       if (glass) o.renderOrder = 2; });
+    const marks = [], windows = [...mats].filter(([k]) => k.startsWith('glow_window')).map(([, m]) => ({ m, day: m.color.clone() }));
     // warm lamps at its light markers, and a soft fill so it's cosy at any hour
-    g.traverse(o => { if (/^Light_/.test(o.name)) { const l = new THREE.PointLight(0xffd8a0, 2.2, 8, 1.8); o.add(l); } });
-    const fill = new THREE.HemisphereLight(0xfff4e0, 0x8a6a4a, 0.35); g.add(fill);
+    g.traverse(o => { if (/^Light_/.test(o.name)) { marks.push(o); } });
+    for (const o of marks) o.add(softLight(0xffd8a0, 2.2, 8, 1.8));
     g.updateMatrixWorld(true);
     const solid = []; g.traverse(o => { if (o.isMesh) solid.push(o); });
     const find = re => { let f = null; g.traverse(o => { if (!f && re.test(o.name)) f = o; }); return f; };
     const exhibits = {}, labels = {}; g.traverse(o => { if (/^Ex_/.test(o.name)) exhibits[o.name.slice(3)] = o; if (/^Label_/.test(o.name)) labels[o.name.slice(6)] = o; });
     for (const o of Object.values(exhibits)) o.userData.base = o.position.clone();
-    return rooms[key] = { g, solid, exhibits, labels, spawn: find(/^Spawn/), exit: find(/^ExitDoor/), l2: find(/^IntL2$/), l3: find(/^IntL3$/), l2wall: find(/^IntL2Wall/) };
+    return rooms[key] = { g, solid, windows, exhibits, labels, spawn: find(/^Spawn/), exit: find(/^ExitDoor/), l2: find(/^IntL2$/), l3: find(/^IntL3$/), l2wall: find(/^IntL2Wall/) };
   }
 
   function veil(on) {   // a quick fade to black and back, so the switch doesn't jolt
@@ -48,7 +48,7 @@ export function createInteriors({ scene, walk, town, sound, collection = () => n
     const D = town.town.userData.doors[key], [e2, e3] = D.extras || [];
     if (R.l2) R.l2.visible = !!e2?.visible; if (R.l2wall) R.l2wall.visible = !e2?.visible; if (R.l3) R.l3.visible = !!e3?.visible;
     if (key === 'museum') fillMuseum(R);
-    R.g.visible = true; R.g.updateMatrixWorld(true);
+    R.g.visible = true; R.g.updateMatrixWorld(true); if (lights) lights.fill.intensity = 0.35;
     const solid = R.solid.filter(o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; });
     const at = R.spawn.getWorldPosition(new THREE.Vector3());
     walk.useWorld(solid, at, Math.PI);   // facing into the room
@@ -59,7 +59,7 @@ export function createInteriors({ scene, walk, town, sound, collection = () => n
     if (!instant) await veil(true);
     const D = town.town.userData.doors[inside.key]; D.group.updateMatrixWorld(true);
     const out = D.group.localToWorld(D.out.clone()), door = D.group.localToWorld(D.at.clone());
-    inside.R.g.visible = false; inside = null;
+    inside.R.g.visible = false; inside = null; if (lights) lights.fill.intensity = 0;
     if (walk.on) walk.useWorld(null, out, Math.atan2(out.x - door.x, out.z - door.z));   // back on the doorstep, facing out
     sound.pop?.(); busy = false; if (!instant) veil(false);
   }
@@ -100,7 +100,9 @@ export function createInteriors({ scene, walk, town, sound, collection = () => n
   let clock = 0;
 
   // each frame: offer the door when you're at one, and take you out when you walk back to it
-  function update(dt = 0.016) {
+  const NIGHT_PANE = new THREE.Color(0x1f2a55);
+  function update(dt = 0.016, night = 0) {
+    if (inside) for (const w of inside.R.windows) w.m.color.lerpColors(w.day, NIGHT_PANE, night);   // the sky outside, through the window
     clock += dt; if (inside?.key === 'museum') swim(inside.R, clock);
     if (!walk.on) { if (inside) leave(true); return null; }
     const me = walk.where; if (!me) return null;

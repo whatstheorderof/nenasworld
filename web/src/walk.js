@@ -3,6 +3,7 @@
 // Phone: a stick in the bottom-left corner to walk, drag anywhere else to look.
 // You can't walk through walls, trees or Nena, up anything too steep, into the lagoon, or off the edge.
 import * as THREE from 'three';
+import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { buildRobot } from './nena.js';
 
 const EYE = 1.9;           // eye to eye with her: her eyes are 1.9 m up when she's standing
@@ -20,6 +21,15 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
 
   // ---- what you can stand on and bump into: her island's solid things (not water, glass, glows or grass) ----
   let gathered = false, homeSolid = [];
+  // the big merged pieces (the ground, rows of trees) have many thousands of triangles each. Testing them all, several times a
+  // frame, used up the whole frame. Each gets an index of what is where, a few milliseconds' worth per frame until all are done.
+  const queue = [], indexed = new WeakSet();
+  function toIndex(list) { for (const o of list) { const g = o.geometry; if ((g.index || g.attributes.position).count < 600) continue; if (g.boundsTree) o.raycast = acceleratedRaycast; else queue.push(o); }
+    queue.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count); }   // smallest last, so they pop first
+  function indexSome(ms) { const t0 = performance.now(); while (queue.length && performance.now() - t0 < ms) { const o = queue.pop(), g = o.geometry;
+    if (!indexed.has(g)) { indexed.add(g); try { g.boundsTree = new MeshBVH(g, { indirect: true }); } catch { continue; } }   // indirect: leaves the drawn shape alone
+    if (g.boundsTree) o.raycast = acceleratedRaycast; } }
+  ray.firstHitOnly = true;
   function gather() {
     if (gathered) return; gathered = true;   // the home island doesn't change, so this is done once
     solid = []; soft = []; homeSolid = solid; scene.updateMatrixWorld(true);
@@ -33,6 +43,7 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
       near.copy(bs.center).applyMatrix4(o.matrixWorld);
       if (near.length() < 140 && bs.radius * o.matrixWorld.getMaxScaleOnAxis() < 400) solid.push(o);
     });
+    toIndex(solid);
   }
   const isInside = (o, root) => { for (let p = o; p; p = p.parent) if (p === root) return true; return false; };
   // the ground under a point: the highest solid surface below about head height
@@ -138,7 +149,7 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
   function update(dt) {
     if (!on) return;
     if (!ready) { camera.rotation.set(pitch, yaw + Math.PI, 0, 'YXZ'); return; }
-    dt = Math.min(dt, 0.05);
+    dt = Math.min(dt, 0.05); if (queue.length) indexSome(4);
     fwd.set(Math.sin(yaw), 0, Math.cos(yaw)); right.set(-fwd.z, 0, fwd.x);
     mv.set(0, 0, 0);
     const ahead = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (stick.y || 0);
@@ -206,6 +217,6 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
   let footHit = null;
   // somewhere else to walk about (inside a building): its own things to stand on and bump into, and where to appear
   // useWorld(list, at, facing): list undefined keeps the walls you have
-  function useWorld(list, at, facing) { if (!gathered) gather(); if (list !== undefined) { solid = list || homeSolid; ladders = list ? [] : (town.town.userData.ladders?.() || []); } if (at) { pos.copy(at); yaw = facing ?? yaw; pitch = 0; vy = 0; air = false; climbing = null; } }
+  function useWorld(list, at, facing) { if (!gathered) gather(); if (list !== undefined) { solid = list || homeSolid; if (list) toIndex(list); ladders = list ? [] : (town.town.userData.ladders?.() || []); } if (at) { pos.copy(at); yaw = facing ?? yaw; pitch = 0; vy = 0; air = false; climbing = null; } }
   return { start, stop, update, setHint, useWorld, get yaw() { return yaw; }, get on() { return on; }, get where() { return on && ready ? pos : null; }, face(x, z) { yaw = Math.atan2(x - pos.x, z - pos.z); pitch = 0; }, toggle() { on ? stop() : start(); } };
 }

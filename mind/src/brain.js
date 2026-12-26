@@ -18,7 +18,7 @@ export class Brain {
   guide() { if (!this._guide || Date.now() - this._guideAt > 60000) { this._guide = guidanceFrom(this.memory.readJson('world-feedback.json', {})); this._guideAt = Date.now(); } return this._guide; }
   constructor(world, memory, life, onFeed) {
     this.world = world; this.memory = memory; this.life = life; this.onFeed = onFeed;
-    this.nextThink = 0; this.thinking = false;
+    this.nextThink = 0; this.thinking = false; this.lastAsk = 0;
     this.recent = [];            // last few actions, for the repetition check
     this.todayLog = [];          // what happened today, sorted through at sleep
     this.say = null; this.sayUntil = 0;
@@ -73,9 +73,9 @@ export class Brain {
       const mood = w.mood();
       // the model thinks about her day at most once every NENA_THINK_SECONDS (default 240): free plans count every call,
       // and between thoughts her own habits (the scripted chooser) carry her along just as they do with no model at all
-      const gap = Number(process.env.NENA_THINK_SECONDS ?? 240) * 1000, think = Date.now() >= (this.nextThink || 0) || unread.length > 0;
+      const gap = Number(process.env.NENA_THINK_SECONDS ?? 240) * 1000, think = provider().kind !== 'none' && Date.now() - this.lastAsk >= (unread.length ? Math.min(gap, 30000) : gap);
+      if (think) this.lastAsk = Date.now();
       let choice = think ? await this.#askModel(options, mood, unread.length) : null;
-      if (think && provider().kind !== 'none') this.nextThink = Date.now() + gap;
       let source = 'model';
       // rules, not the model, have the last word: must be on offer, and no third repeat in a row
       const offered = c => c && options.some(o => o.action === c.action);

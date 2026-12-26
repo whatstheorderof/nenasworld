@@ -2,8 +2,7 @@
 // Models come from art/bugs.blend (models/bugs.glb). By day they rest on the ground; at night the
 // flyers loop about and every light shines, with a soft glow you can see from across the sky.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadModel } from './models.js';
 import { SPECIES } from '../../shared/data.js';
 import { TRIP_ISLES, PLACES, islePos } from '../../shared/world.js';
 import { whenFar } from './kit.js';
@@ -100,6 +99,6 @@ export function buildBugs(scene) {
   }
 
   // load after the far islands are in, so there's ground to put them on
-  whenFar(() => setTimeout(() => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(`${import.meta.env.BASE_URL}models/bugs.glb`, place, undefined, err => console.warn('[bugs]', err)), 1200));
+  whenFar(() => setTimeout(() => loadModel('bugs', place, undefined, err => console.warn('[bugs]', err)), 1200));
   return { update, get ready() { return !!points; }, swarms: () => swarms };
 }

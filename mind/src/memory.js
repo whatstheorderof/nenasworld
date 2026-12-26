@@ -18,7 +18,7 @@ export class Memory {
     fs.mkdirSync(path.join(dir, 'diary'), { recursive: true });
     this.memories = this.#parseMemories();
     this.interests = this.readJson('interests.json', { fish: 0.6, stars: 0.5, 'the edge of the ice': 0.5 });
-    this.visitors = this.readJson('visitors.json', {});
+    this.visitors = Object.assign(Object.create(null), this.readJson('visitors.json', {}));   // no prototype: a visitor called "constructor" is just a visitor
     this.notes = this.readJson('notes.json', []);
   }
 

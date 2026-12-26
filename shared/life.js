@@ -46,7 +46,8 @@ export class Life {
     }
     return out.map(([k, n, v]) => [k, n, k === this.s.hot ? v * 2 : v]);   // today's hot item sells for double
   }
-  sellable() { return this.spare().reduce((t, [, n, v]) => t + n * v, 0); }
+  // the shop pays full price for the first two of a thing, then a quarter: it only needs so many trout
+  sellable() { return Math.round(this.spare().reduce((t, [, n, v]) => t + v * (Math.min(n, 2) + Math.max(0, n - 2) * 0.25), 0)); }
   craftable() { return Object.entries(RECIPES).filter(([, need]) => Object.entries(need).every(([k, n]) => this.count(k) >= n)).map(([k]) => k); }
   decorHeld() { return Object.keys(RECIPES).filter(k => this.count(k) > 0); }
   today(action, day) { const d = this.s.daily; return d && d.day === day ? d.n[action] || 0 : 0; }
@@ -118,7 +119,7 @@ export class Life {
         for (const k of finds) { s.museum[SPECIES[k].cat].push(k); this.add(k, -1); }
         return { text: `gave the museum ${finds.join(', ')} (${this.museumCount()} of ${Object.keys(SPECIES).length} now)`, remember: finds.length > 1 ? `the museum has ${this.museumCount()} of my finds now` : null, lift: 0.3 }; }
       case 'visit_museum': return { text: `walked round all ${this.museumCount()} things in the museum` };
-      case 'sell': { let total = 0; for (const [k, n, v] of this.spare()) { total += n * v; this.add(k, -n); } s.coins += total; return { text: `sold spare things for ${total} coins`, lift: 0.15 }; }
+      case 'sell': { const total = this.sellable(); for (const [k, n] of this.spare()) this.add(k, -n); s.coins += total; return { text: `sold spare things for ${total} coins`, lift: 0.15 }; }
       case 'buy': { const can = Object.entries(SHOP).filter(([, c]) => c <= s.coins); if (!can.length) return { text: 'looked round the shop and bought nothing' };
         const wanted = can.filter(([k]) => this.count(k) < 2); const [k, c] = pick(wanted.length ? wanted : can); s.coins -= c; s.shopDay = day;
         this.add(k); return { text: `bought ${k === 'furnishing' ? 'something for the house' : k} for ${c} coins`, lift: 0.15 }; }

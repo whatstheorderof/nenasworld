@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { crtPass, pixelPass, animePass } from './looks.js';
 import { initPhone, initCamera } from './phone.js';
+import { createLights } from './lights.js';
 import { createWalk } from './walk.js';
 import { createInteriors } from './interior.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -186,6 +187,7 @@ const crt = crtPass(), pixel = pixelPass(), anime = animePass(); composer.addPas
 // picture style: 'anime' (painted TV anime), 'dots' (printed), 'crt' (old television), 'pixel' (chunky retro) or 'none'
 function setLook(v) { settings.look = v; anime.enabled = v === 'anime'; dots.enabled = v === 'dots'; crt.enabled = v === 'crt'; pixel.enabled = v === 'pixel'; sizeLooks(); }
 function sizeLooks() { const pr = renderer.getPixelRatio(), w = innerWidth * pr, h = innerHeight * pr; crt.uniforms.res.value = [w, h]; crt.uniforms.pr.value = pr; anime.uniforms.res.value = [w, h]; anime.uniforms.pr.value = pr; pixel.uniforms.res.value = [w, h]; pixel.uniforms.size.value = Math.round(5 * pr); }
+const lights = createLights(scene, settings.quality === 'low' ? 4 : 8);   // see lights.js
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { resize(); sizeLooks(); }); resize();
 
@@ -361,7 +363,10 @@ function startStandIn() {
   local = startLocalMind(item => { feed.push(item); feelings.fromFeed(item); if (openPanel === 'feed') show('feed'); }, onChat);
   chatLog.length = 0; chatLog.push(...local.chat);
   feed.length = 0; feed.push(...local.feed); apply(local.now(), true);
-  $('offline').textContent = "Nena's own mind isn't online yet. This is a stand-in running in your browser, just for you."; $('offline').hidden = false;
+  $('offline').textContent = "Nena's own mind isn't online yet. This is a stand-in running in your browser, just for you."; $('offline').hidden = freeCam;
+  if (local.away?.hours > 3) {   // you've been gone a while: a line about what she did, instead of the notice you've already seen
+    const w = local.away, bits = [w.best && `she ${w.best.split('. ')[0]}`, w.found > 0 && `gave the museum ${w.found} new thing${w.found > 1 ? 's' : ''}`, w.letter && 'wrote you a letter'].filter(Boolean);
+    $('offline').hidden = true; if (bits.length) setTimeout(() => toast(`While you were away, ${bits.length > 1 ? `${bits.slice(0, -1).join(', ')} and ${bits.at(-1)}` : bits[0]}.`), 4000); }
   setTimeout(() => { $('offline').hidden = true; }, 9000);   // the status card keeps saying so after this
 }
 // A page served over https may not open an insecure ws:// connection (browsers refuse outright),
@@ -1111,10 +1116,10 @@ function frame() {
       if (d < 4.2 && Math.abs(me.y - pos.y) < 2.5) { if (!meet) { meet = { at: elapsed, emote: 'heart', pop: elapsed + 2.5, hop: elapsed + 0.6 }; nenaSays(greeting()); }
         meet.dx = dx; meet.dz = dz; meet.dy = me.y - pos.y; if (act.phase !== 'walking') heading = Math.atan2(dx, dz); }
       else if (meet && d > 6.5) meet = null;
-      const touch = matchMedia('(pointer: coarse)').matches; door = interiors?.update(dt);   // a door you can go through comes first
+      const touch = matchMedia('(pointer: coarse)').matches; door = interiors?.update(dt, nightness);   // a door you can go through comes first
       if (door?.near) walk.setHint(touch ? door.text.replace('Press E to', 'Tap to') : door.text, door.go);
       else walk.setHint(meet ? (touch ? 'Tap to say hello' : 'Press E to say hello') : '', meet ? hello : null); }
-    else { meet = null; if (walk?.on) { door = interiors?.update(dt); walk.setHint(door?.near ? door.text : '', door?.go); } else door = interiors?.update(dt); } }
+    else { meet = null; if (walk?.on) { door = interiors?.update(dt, nightness); walk.setHint(door?.near ? (matchMedia('(pointer: coarse)').matches ? door.text.replace('Press E to', 'Tap to') : door.text) : '', door?.go); } else door = interiors?.update(dt, nightness); } }
   // at home while you're in her house: she's in there with you, in bed, in her armchair, at her desk or in the kitchen
   var homeSpot = doing && act.place && act.place === interiors?.inside ? interiors.spot(act.action) : null;   // (her house, or the museum)
   if (homeSpot) { goal.copy(homeSpot.pos); pos.copy(goal); heading = homeSpot.heading; nena.root.rotation.y = heading; }
@@ -1212,6 +1217,7 @@ function frame() {
     $('underwater').classList.toggle('on', !!under);
     if (under) { const lum = scene.background?.isColor ? Math.min(1, 0.35 + scene.background.r + scene.background.g) : 1; scene.fog.color.set(0x1f8fa8).multiplyScalar(Math.min(1, lum)); scene.fog.near = 1; scene.fog.far = 34; } }
   if (chartOpen()) { const d = camera.getWorldDirection(new THREE.Vector3()); updateChart({ cam: freeCam ? { x: camera.position.x, z: camera.position.z, yaw: Math.atan2(d.x, d.z) } : null }); }
+  lights.update(dt, walk?.on ? camera.position : controls.target);
   if (uiTap) uiTap = false; else composer.render();   // right after a tap on a button, skip one 3D frame so the button answers at once
 
   bubble.hidden = true;
@@ -1266,7 +1272,7 @@ const phone = initPhone({
 });
 // walking about yourself, at her height (walk.js), from the camera button beside the phone
 var walk = createWalk({ camera, controls, scene, renderer, keys, town, sound, nena, onChange: on => { if (on && freeCam) $('cam').click(); $('back-nena').hidden = !on && !freeCam; if (on) $('back-nena').hidden = true; } });
-var interiors = createInteriors({ scene, walk, town, sound, collection: () => qs.has('fullmuseum') ? Object.entries(SPECIES).reduce((m, [k, v]) => ((m[v.cat] ||= []).push(k), m), {}) : lifeData?.museum, species: SPECIES })   // ?fullmuseum: preview every exhibit, wasHome = false;
+var interiors = createInteriors({ scene, walk, town, sound, lights, collection: () => qs.has('fullmuseum') ? Object.entries(SPECIES).reduce((m, [k, v]) => ((m[v.cat] ||= []).push(k), m), {}) : lifeData?.museum, species: SPECIES })   // ?fullmuseum: preview every exhibit, wasHome = false;
 var camUI = initCamera({ toggleWalk: () => walk.toggle(), isWalking: () => walk.on, toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam,
   setView, getView: () => view, LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); }, shareView,
   onOpen: () => phone.close(false) });

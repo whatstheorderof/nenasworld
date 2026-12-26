@@ -14,11 +14,12 @@ const uid = () => Math.random().toString(36).slice(2, 8);
 
 export class World {
   constructor(saved, daySeconds, life) {
+    this.clock = () => Date.now();         // replaced for a moment when catching up on time she lived through unwatched
     this.daySeconds = daySeconds; this.life = life;
     this.k = daySeconds / 3600;            // how much longer her day is than the old one-hour day: slow things (hunger, weather, balloons) stretch with it
-    this.bornAt = saved?.bornAt || Date.now() - daySeconds * 1000 / 3;   // a new world starts at 8 in the morning, not in the dark
+    this.bornAt = saved?.bornAt || this.clock() - daySeconds * 1000 / 3;   // a new world starts at 8 in the morning, not in the dark
     if (saved?.bornAt) { const was = saved.daySeconds || 3600;   // the day length changed: keep today's day number and hour where they were
-      if (was !== daySeconds) this.bornAt = Date.now() - (Date.now() - saved.bornAt) / was * daySeconds; }
+      if (was !== daySeconds) this.bornAt = this.clock() - (this.clock() - saved.bornAt) / was * daySeconds; }
     if (saved && saved.layout !== WORLD.layout) saved = { bornAt: saved.bornAt, needs: saved.needs };   // the island changed shape: start her at home
     this.pos = saved?.pos || { x: PLACES.home.x, z: PLACES.home.z };
     this.heading = saved?.heading || 0;
@@ -35,7 +36,7 @@ export class World {
   }
 
   // ---- clock -----------------------------------------------------------
-  get age() { return (Date.now() - this.bornAt) / 1000; }
+  get age() { return (this.clock() - this.bornAt) / 1000; }
   get day() { return Math.floor(this.age / this.daySeconds) + 1; }
   get hour() { return ((this.age % this.daySeconds) / this.daySeconds) * 24; }
   get isNight() { const h = this.hour; return h >= 21 || h < 6; }
@@ -79,7 +80,7 @@ export class World {
       if (c.weather === 'storm' && !(STORM_SAFE.includes(def.place) || def.anim === 'inside')) continue;   // nobody goes far in a storm
       const e = action === 'event' ? c.event : null;
       const where = e ? PLACES[e.place].label : def.place ? PLACES[def.place].label : def.target === 'npc' ? `wherever ${c.npc.name} is` : 'around the island';
-      out.push({ action, where, why: e ? `${e.name} is on right now` : def.offer });
+      out.push({ action, where, why: e ? `${e.name} is on right now` : def.offer, times: this.life.today(action, this.day) });   // times: how often she has done it today
     }
     return out;
   }
@@ -87,11 +88,12 @@ export class World {
   start(action, detail = null) {
     const def = ACTIONS[action];
     if (!def) return false;
-    const a = { action, label: def.label, place: def.place, anim: def.anim, phase: 'walking', left: def.dur, dur: def.dur, detail };
+    const dur = def.dur * (this.k > 4 && !['sleep', 'voyage', 'boat_trip'].includes(action) ? 2.5 : 1);   // on a long day she takes her time over things
+    const a = { action, label: def.label, place: def.place, anim: def.anim, phase: 'walking', left: dur, dur, detail };
     let target;
     if (action === 'event') { const e = this.event; if (!e) return false; a.event = e; a.label = e.label; a.place = e.place; target = PLACES[e.place]; }
     else if (def.place) target = PLACES[def.place];
-    else if (def.target === 'npc') { const n = def.who ? this.npcs.find(x => x.name === def.who && x.out) : this.ctx().npc; if (!n) return false; a.ref = n.name; n.hold = Date.now() + 90000; n.path = []; const dx = this.pos.x - n.x, dz = this.pos.z - n.z, l = Math.hypot(dx, dz) || 1; target = { x: n.x + (dx / l) * 1.7, z: n.z + (dz / l) * 1.7 }; for (let i = 1; i < 8 && blocked(target.x, target.z, 0.4); i++) { const ang = Math.atan2(dz, dx) + i * 0.8; target = { x: n.x + Math.cos(ang) * 1.7, z: n.z + Math.sin(ang) * 1.7 }; } a.hobby = n.doing; if (!def.who) a.label = action === 'chat' ? `chatting with ${n.name}` : action === 'join_hobby' ? `joining ${n.name} (${n.doing})` : `giving ${n.name} a present`; }
+    else if (def.target === 'npc') { const n = def.who ? this.npcs.find(x => x.name === def.who && x.out) : this.ctx().npc; if (!n) return false; a.ref = n.name; n.hold = this.clock() + 300000; n.path = []; const dx = this.pos.x - n.x, dz = this.pos.z - n.z, l = Math.hypot(dx, dz) || 1; target = { x: n.x + (dx / l) * 1.7, z: n.z + (dz / l) * 1.7 }; for (let i = 1; i < 8 && blocked(target.x, target.z, 0.4); i++) { const ang = Math.atan2(dz, dx) + i * 0.8; target = { x: n.x + Math.cos(ang) * 1.7, z: n.z + Math.sin(ang) * 1.7 }; } a.hobby = n.doing; if (!def.who) a.label = action === 'chat' ? `chatting with ${n.name}` : action === 'join_hobby' ? `joining ${n.name} (${n.doing})` : `giving ${n.name} a present`; }
     else if (def.target === 'patch') { const d = this.nearest(this.life.patches()); if (!d) return false; target = { x: d.x + 0.9, z: d.z + 0.3 }; }
     else if (def.target === 'ripe') { const d = this.life.ripe(this.day); if (!d) return false; target = { x: d.x + 1.0, z: d.z + 0.4 }; }
     else if (def.target === 'free') { target = this.life.freeSpot(); if (!target) return false; a.at = target; target = { x: target.x + 1.1, z: target.z + 0.4 }; }
@@ -139,8 +141,8 @@ export class World {
       const def = ACTIONS[a.action];
       if (a.ref && def.target === 'npc') { const n = this.npcs.find(x => x.name === a.ref); if (n) { this.heading = Math.atan2(n.x - this.pos.x, n.z - this.pos.z); n.heading = this.heading + Math.PI; } }
       a.spent = (a.spent || 0) + dt;
-      if (a.spent <= def.dur)   // an activity's effects last its length; when sleep runs on till morning, only the slow night-time drain carries on
-        for (const [k, total] of Object.entries(def.effects)) this.needs[k] = clamp01(this.needs[k] + (total / def.dur) * dt / (total < 0 && a.action !== 'sleep' ? this.k : 1));   // costs stretch with the day, like hunger
+      if (a.spent <= a.dur)   // an activity's effects last its length; when sleep runs on till morning, only the slow night-time drain carries on
+        for (const [k, total] of Object.entries(def.effects)) this.needs[k] = clamp01(this.needs[k] + (total / a.dur) * dt / (total < 0 && a.action !== 'sleep' ? this.k : 1));   // costs stretch with the day, like hunger
       a.left -= dt;
       const deep = this.deepNight;   // at night she sleeps on till morning, however rested she is
       if (a.action === 'sleep' && deep) a.left = Math.max(a.left, 1);
@@ -152,12 +154,12 @@ export class World {
   // Weather comes from the season. Rain sometimes leaves a rainbow; aurora and shooting stars only at night.
   tickWeather(dt) {
     const night = this.isNight, season = this.cal.season;
-    if (Date.now() > this.weatherUntil) {
+    if (this.clock() > this.weatherUntil) {
       const was = this.weather, pool = [...SEASON_WEATHER[season], ...(night ? ['aurora', 'meteors'] : [])];
       let next = pool[Math.floor(Math.random() * pool.length)];
       if ((was === 'rain' || was === 'storm') && !night && Math.random() < 0.8) next = 'rainbow';   // the sun out after rain: most times, rainbows
       this.weather = next;
-      this.weatherUntil = Date.now() + (next === 'rainbow' ? 300 + Math.random() * 300 : 300 + Math.random() * 600) * 1000 * Math.min(this.k, 4);
+      this.weatherUntil = this.clock() + (next === 'rainbow' ? 300 + Math.random() * 300 : 300 + Math.random() * 600) * 1000 * Math.min(this.k, 4);
     }
     if (!night && (this.weather === 'aurora' || this.weather === 'meteors')) this.weather = 'clear';
     if (night && (this.weather === 'rainbow' || this.weather === 'heat')) this.weather = 'clear';
@@ -175,7 +177,7 @@ export class World {
   tickNeighbours(dt) {
     const night = this.isNight || this.weather === 'storm', e = this.event;
     for (const n of this.npcs) {
-      if (Date.now() < n.hold) continue;
+      if (this.clock() < n.hold) continue;
       if (n.path.length) {
         const p = n.path[0], dx = p.x - n.x, dz = p.z - n.z, dist = Math.hypot(dx, dz);
         if (dist < 0.15) { n.path.shift(); if (!n.path.length) { n.wait = 15 + Math.random() * 40; if (n.next) { n.doing = n.next.doing; n.anim = n.next.anim; n.wait = 50 + Math.random() * 50; n.next = null; } else if (n.anim === 'jog') { n.doing = null; n.anim = null; } if (night) { n.out = false; n.doing = null; n.anim = null; } } continue; }
@@ -231,7 +233,7 @@ export class World {
       pos: this.pos, heading: this.heading,
       activity: a ? { action: a.action, anim: a.anim, ride: a.phase === 'walking' && a.ride, label: a.phase === 'walking' ? (a.place ? `${a.ride ? 'riding her robot' : 'walking'} to the ${PLACES[a.place].label.toLowerCase()}` : a.ref && ACTIONS[a.action].target === 'npc' ? `going to find ${a.ref}` : a.action === 'wander' ? 'wandering' : `on her way (${a.label})`) : a.label, place: a.place, phase: a.phase, detail: a.detail, islet: a.islet, isle: a.isle, route: a.route, progress: a.phase === 'doing' ? 1 - a.left / a.dur : 0, dur: a.dur } : { action: 'idle', label: 'thinking', phase: 'idle', anim: 'stand' },
       needs: this.needs, mood: this.mood().label,
-      npcs: this.npcs.map(n => ({ name: n.name, kind: n.kind, x: n.x, z: n.z, heading: n.heading, out: n.out, moving: n.path.length > 0 && Date.now() >= n.hold, doing: n.doing || null, anim: n.anim || null })),
+      npcs: this.npcs.map(n => ({ name: n.name, kind: n.kind, x: n.x, z: n.z, heading: n.heading, out: n.out, moving: n.path.length > 0 && this.clock() >= n.hold, doing: n.doing || null, anim: n.anim || null })),
       camper: s.camper && !this.isNight ? { name: s.camper.name, kind: s.camper.kind } : null, visitors: this.visitors,
       spots: this.spots, coins: s.coins, look: { scarf: s.look.scarf, hat: s.look.hat || 0, glasses: s.look.glasses || 0, house: s.look.house, level: s.house.level, flag: s.look.flag || 0 }, lifeVersion: s.version,
       painter: painterIn(c, this.hour), crops: s.crops ? Math.min(2, this.day - s.crops) + 1 : 0,
@@ -239,6 +241,6 @@ export class World {
   }
 
   snapshot() {
-    return { layout: WORLD.layout, bornAt: this.bornAt, daySeconds: this.daySeconds, pos: this.pos, heading: this.heading, needs: this.needs, lift: this.lift, weather: this.weather, spots: this.spots, spotDay: this.spotDay };
+    return { layout: WORLD.layout, savedAt: this.clock(), bornAt: this.bornAt, daySeconds: this.daySeconds, pos: this.pos, heading: this.heading, needs: this.needs, lift: this.lift, weather: this.weather, spots: this.spots, spotDay: this.spotDay };
   }
 }
