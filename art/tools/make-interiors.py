@@ -172,7 +172,7 @@ def nena_house():
     R.marker('Light_lamp', (0, 0.2, H - 2.3))
     R.cyl((x1 - 0.02, 1.0, 3.0), 0.35, 0.05, TRIM, rot=(0, math.pi / 2, 0), verts=16); R.cyl((x1 - 0.05, 1.0, 3.0), 0.29, 0.03, 0xfffaf0, rot=(0, math.pi / 2, 0), verts=16)
     R.box((x1 - 0.08, 1.0, 3.08), (0.02, 0.03, 0.2), NAVY); R.box((x1 - 0.08, 1.06, 3.0), (0.02, 0.14, 0.03), NAVY)
-    for (x, y) in ((x0 + 0.4, -2.6), (x1 - 0.4, -2.4), (1.0, y1 - 0.4)):
+    for (x, y) in ((x0 + 0.4, -2.6), (0.6, y0 + 0.4), (1.0, y1 - 0.4)):   # (nothing at the foot of the stairs)
         R.cyl((x, y, 0.25), 0.25, 0.5, 0xe8a07a, r2=0.2, verts=10)
         for k in range(5): R.ball((x + math.cos(k * 1.3) * 0.15, y + math.sin(k * 1.3) * 0.15, 0.7 + k * 0.08), (0.18, 0.18, 0.26), 0x3fae6a if k % 2 else 0x5fc47a, seg=8, rings=6)
     for (x, y, c, face) in ((x0 + 0.02, -1.8, 0xbfe6ff, 'W'), (x0 + 0.02, 2.1, 0xffd6e0, 'W'), (x1 - 0.02, -2.2, 0xfff3c4, 'E')):
@@ -198,7 +198,7 @@ def nena_house():
     R.box((0, 2.0, lz - 0.1), (W, 3.0, 0.2), WOOD, part=up)
     for i in range(9): R.box((x0 + 0.2 + i * 0.85, 0.5, lz + 0.45), (0.06, 0.06, 0.9), WOOD_D, part=up)   # a railing, open where the stairs arrive
     R.box((-0.75, 0.5, lz + 0.9), (W - 1.5, 0.08, 0.08), WOOD_D, part=up)
-    for i in range(9): R.box((x1 - 0.5, -2.4 + i * 0.32, 0.19 + i * 0.38), (0.9, 0.32, 0.12), WOOD, part=up)   # stairs
+    for i in range(9): R.box((x1 - 0.5, -1.98 + i * 0.29, 0.28 + i * 0.34), (0.9, 0.3, 0.12), WOOD, part=up)   # stairs
     R.box((-1.5, 2.4, lz + 0.3), (2.2, 1.4, 0.45), MINT, part=up); [R.ball((-2.2 + k * 0.7, 2.6, lz + 0.65), (0.3, 0.15, 0.25), [PINK, YELLOW, PINK_L][k], part=up) for k in range(3)]
     R.cyl((1.6, 2.5, lz + 0.8), 0.1, 1.6, NAVY, part=up, verts=8, rot=(0.5, 0, 0.3)); R.cyl((1.6, 2.75, lz + 1.5), 0.16, 0.5, NAVY, part=up, verts=10, rot=(0.5, 0, 0.3))   # her telescope
     R.marker('Light_loft', (0, 2.0, lz + 1.6))

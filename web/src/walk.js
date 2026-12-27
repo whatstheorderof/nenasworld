@@ -53,8 +53,10 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
   }
   // anything in the way, at knee and chest height, in the direction you're going
   function blocked(from, dir, dist) {
+    // steep stairs: the step after next is at knee height, which isn't a wall. If the ground really does climb in front of you, look from up there instead
+    const near = ground(from.x + dir.x * 0.2, from.z + dir.z * 0.2, from.y), far = near && near.y - from.y > 0.08 ? ground(from.x + dir.x * (dist + RADIUS), from.z + dir.z * (dist + RADIUS), from.y) : null, rise = far && near.y - from.y < 0.45 && far.y >= near.y - 0.01 && far.y - from.y < 0.85 ? far.y - from.y : 0;
     for (const hgt of [0.45, 1.05]) {
-      ray.set(new THREE.Vector3(from.x, from.y + hgt, from.z), dir); ray.far = dist + RADIUS;
+      ray.set(new THREE.Vector3(from.x, from.y + rise + hgt, from.z), dir); ray.far = dist + RADIUS;
       if (ray.intersectObjects(solid, false).length) return true;
     }
     const n = nena.root.position; if (Math.hypot(from.x + dir.x * dist - n.x, from.z + dir.z * dist - n.z) < 0.7) return true;   // don't walk into Nena
@@ -181,7 +183,7 @@ export function createWalk({ camera, controls, scene, renderer, keys, town, soun
         if (d.lengthSq() < 1e-4) continue; dir.copy(d).normalize(); const step = dist * d.length();
         if (blocked(pos, dir, step)) continue;
         const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step, g = ground(nx, nz, pos.y);
-        if (!g || g.y - pos.y > (air ? 0.7 : Math.max(0.38, step * 1.1)) || (!air && pos.y - g.y > 1.4)) continue;   // a step up (or a slope no steeper than 45°), a drop, or off the edge
+        if (!g || g.y - pos.y > (air ? 0.7 : Math.max(0.4, step * 1.1)) || (!air && pos.y - g.y > 1.4)) continue;   // a step up (or a slope no steeper than 45°), a drop, or off the edge
         const W = town.town.userData.lagoon; if (W && W.inLagoon(nx, nz) && g.y < W.surf + 0.05) continue;   // the lagoon
         pos.x = nx; pos.z = nz; if (!air) { if (g.y >= pos.y - 0.25) pos.y += (g.y - pos.y) * Math.min(1, dt * 16); else { air = true; vy = 0; } }
         moved = step; footHit = g.hit; break;

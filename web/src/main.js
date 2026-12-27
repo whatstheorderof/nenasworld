@@ -954,7 +954,10 @@ function showIsle(I, e) {
 }
 // the buildings you can go into: tap one from outside
 const INSIDE = { home: ["Nena's house", 'Her bed, her kitchen, her desk, and whatever she has collected lately.'], museum: ['The museum', 'Everything she has found and given, with a plaque for each.'],
-  cookie: ['The Cookie Shop', 'A badger bakes here. It smells of butter.'], cinema: ['The cinema', 'Five little films, one after another, all day.'] };
+  cookie: ['The Cookie Shop', 'A badger bakes here. It smells of butter.'], cinema: ['The cinema', 'Five little films, one after another, all day.'],
+  library: ['The library', 'Two floors of books, a very big globe, and an owl who knows where everything is.'], studio: ['The studio', 'Her drawings on the wall, the newest on the easel, and paint on everything else.'],
+  shop: ['The shop', 'A raccoon will buy nearly anything. The board says what is worth double today.'], tailor: ['The clothes shop', 'Hats, scarves, three mirrors, and a hare with a tape measure.'],
+  igloo: ['The igloo', 'There is a fire inside. The walrus says not to worry about it.'], observatory: ['The observatory', 'The big telescope, and a chart of every star shape she has named.'], lighthouse: ['The lighthouse', 'Forty steps up to the lamp, with the sea all the way round.'] };
 const buildingBoxes = {}, boxHit = new THREE.Vector3();
 function buildingAt(e) {
   const doors = town.town.userData.doors || {}; ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); pickRay.setFromCamera(ptr, camera); let best = null;
@@ -1278,7 +1281,7 @@ function frame() {
     $('underwater').classList.toggle('on', !!under);
     if (under) { const lum = scene.background?.isColor ? Math.min(1, 0.35 + scene.background.r + scene.background.g) : 1; scene.fog.color.set(0x1f8fa8).multiplyScalar(Math.min(1, lum)); scene.fog.near = 1; scene.fog.far = 34; } }
   if (chartOpen()) { const d = camera.getWorldDirection(new THREE.Vector3()); updateChart({ cam: freeCam ? { x: camera.position.x, z: camera.position.z, yaw: Math.atan2(d.x, d.z) } : null }); }
-  if (interiors?.inside) { hemi.intensity *= interiors.dim; sun.intensity *= interiors.dim; }
+  if (interiors?.inside) { hemi.groundColor.set(interiors.bounce); hemi.intensity *= interiors.dim; sun.intensity *= interiors.dim; }
   lights.update(dt, walk?.on ? camera.position : controls.target);
   if (uiTap) uiTap = false; else if (!careUI?.playing || ++playSkip % 4 === 0) composer.render();   // (and while you play Fish catch, the island behind draws one frame in four, so the game runs smoothly)
     // right after a tap on a button, skip one 3D frame so the button answers at once
@@ -1289,7 +1292,7 @@ function frame() {
 }
 frame();
 balloon.userData.noWalk = true;
-window.__world = { get care() { return careUI; }, qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, now: () => now, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
+window.__world = { THREE, get care() { return careUI; }, qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, now: () => now, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
 
 // Phone tab row scrolls sideways: fade the right edge until you reach the end, so it's clear there's more
 { const nav = document.getElementById('nav');
@@ -1335,7 +1338,7 @@ const phone = initPhone({
 });
 // walking about yourself, at her height (walk.js), from the camera button beside the phone
 var walk = createWalk({ camera, controls, scene, renderer, keys, town, sound, nena, onChange: on => { if (on && freeCam) $('cam').click(); $('back-nena').hidden = !on && !freeCam; if (on) $('back-nena').hidden = true; } });
-var interiors = createInteriors({ scene, walk, town, sound, lights, collection: () => qs.has('fullmuseum') ? Object.entries(SPECIES).reduce((m, [k, v]) => ((m[v.cat] ||= []).push(k), m), {}) : lifeData?.museum, species: SPECIES, watching: () => (now?.activity?.action === 'watch_film' ? now.activity.detail : null) })   // ?fullmuseum: preview every exhibit, wasHome = false;
+var interiors = createInteriors({ scene, walk, town, sound, lights, collection: () => qs.has('fullmuseum') ? Object.entries(SPECIES).reduce((m, [k, v]) => ((m[v.cat] ||= []).push(k), m), {}) : lifeData?.museum, species: SPECIES, life: () => lifeData, watching: () => (now?.activity?.action === 'watch_film' ? now.activity.detail : null) })   // ?fullmuseum: preview every exhibit, wasHome = false;
 var camUI = initCamera({ toggleWalk: () => walk.toggle(), isWalking: () => walk.on, toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam,
   setView, getView: () => view, LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); }, shareView,
   onOpen: () => { phone.close(false); careUI?.close(); } });

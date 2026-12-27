@@ -263,6 +263,9 @@ export function buildTown() {
     for (let i = 0; i < 3; i++) box(0.7, 0.6, 0.7, [0xe8452c, 0xffd93b, 0x6a2fc4][i], 2.9 + (i % 2) * 0.5, 0.3 + (i > 1 ? 0.6 : 0), 2.5 + (i % 2) * 0.6, g);   // crates
     building(g, 'Shop', {}, 'SHOP', [2.4, 0.5], { bg: '#f4eee2', fg: '#c45a7a' }); }
 
+  // the rest of the buildings you can go into (interior.js): where each front door is, and where you come back out
+  for (const [key, x, z, out] of [['library', 0, 2.3, 4.0], ['studio', -1.1, 2.2, 3.9], ['shop', 0, 2.2, 4.0], ['tailor', 0, 2.2, 4.0], ['igloo', 0, 3.7, 5.2], ['observatory', 0, 2.8, 4.7], ['lighthouse', 0, 2.3, 4.6]]) (town.userData.doors ||= {})[key] = { group: at(key), at: new THREE.Vector3(x, 0, z), out: new THREE.Vector3(x, 0, out) };
+
   // ---- orchard: leaves change with the season, fruit shows when it is ready -----------
   const fruit = [];
   const seasonLeaves = new THREE.MeshLambertMaterial({ flatShading: true }); seasonLeaves.color = leafMat.color;   // the same Color, so seasons still tint it
