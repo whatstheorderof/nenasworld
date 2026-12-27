@@ -2,6 +2,7 @@
 // Models come from art/bugs.blend (models/bugs.glb). By day they rest on the ground; at night the
 // flyers loop about and every light shines, with a soft glow you can see from across the sky.
 import * as THREE from 'three';
+import { seeAll } from './batch.js';
 import { loadModel } from './models.js';
 import { SPECIES } from '../../shared/data.js';
 import { TRIP_ISLES, PLACES, islePos } from '../../shared/world.js';
@@ -24,7 +25,7 @@ const glowTex = (() => { const c = document.createElement('canvas'); c.width = c
 export function buildBugs(scene) {
   const root = new THREE.Group(); root.name = 'bugs'; scene.add(root);
   let swarms = [], points = null, glowMats = [];
-  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+  const ray = seeAll(new THREE.Raycaster()), down = new THREE.Vector3(0, -1, 0);
   // the ground under a spot: look down from above, ignoring anything see-through (water, glows, clouds)
   let solid = [];
   const ground = (x, z, near) => { ray.set(new THREE.Vector3(x, near + 40, z), down); ray.far = 70;

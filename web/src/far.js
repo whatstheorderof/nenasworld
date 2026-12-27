@@ -2,6 +2,7 @@
 // each with one small sign of what lives there: smoke and a red glow on the
 // volcano, tiny lights in the forest, and light coming up through the hole in the ice.
 import * as THREE from 'three';
+import { seeAll } from './batch.js';
 import { SKY_ISLANDS, TOWN_ISLANDS, BLOOM_ISLE, RUIN_ISLE, POMPOM_ISLE, PAVILION_ISLE, GROVE_ISLE, townPos, islePos, isleTurn } from '../../shared/world.js';
 import { buildGrove } from './grove.js';
 import { waterMaterial } from './water.js';
@@ -70,7 +71,7 @@ export function buildFarIslands(scene) {
       const rg = new THREE.Group(); rg.scale.setScalar(k); g.add(rg);
       const rimY = -1.6 / k, botY = bottom / k, RR = R / k;   // the underside tapers from the rim (r = R) down to its lowest point (r = 0)
       // where the underside really is: look straight up from below at that spot (a ring town has a hole, and none are perfect cones)
-      const ray = new THREE.Raycaster(), solid = []; m.traverse(o => { if (o.isMesh && !/^tn_(water|fall|ice)|glow_/.test(o.material?.name || '')) solid.push(o); });
+      const ray = seeAll(new THREE.Raycaster()), solid = []; m.traverse(o => { if (o.isMesh && !/^tn_(water|fall|ice)|glow_/.test(o.material?.name || '')) solid.push(o); });
       const under = (r, x, z) => { const w = g.localToWorld(new THREE.Vector3(x * k, -400, z * k)); ray.set(w, new THREE.Vector3(0, 1, 0));
         const hit = ray.intersectObjects(solid, false)[0]; return hit ? g.worldToLocal(hit.point.clone()).y / k : null; };
       buildRoots(rg, { top: botY, bottomR: RR * 0.8, sideY: rimY, sideR: RR * 0.82, seed: 11 + t.a * 7, count: 18, segs: 8, radial: 4, thick: 8, innerR: t.id === 'hoop' ? 7.6 / k : 0, under, lenK: 0.6, thickR: RR * (t.id === 'hoop' ? 0.72 : 0.6), outK: 0.3 }); });   // thick roots start well under the town and hang down, not out past its rim   // Hoopstead: none in its hole
@@ -142,7 +143,7 @@ export function buildFarIslands(scene) {
   // where gulls can land: the highest ledges and roof tops of the hotel, found by dropping a line from above
   const perches = [];
   whenKit(() => { const m = kitModel('IslandRuin', { ...farLit, ruin_pond: ruinPond }); if (!m) return; ruin.add(m); ruin.updateMatrixWorld(true);
-    const ray = new THREE.Raycaster(), hits = [], meshes = []; m.traverse(o => { if (o.isMesh && !o.material.transparent) meshes.push(o); });
+    const ray = seeAll(new THREE.Raycaster()), hits = [], meshes = []; m.traverse(o => { if (o.isMesh && !o.material.transparent) meshes.push(o); });
     for (let x = -9; x <= 9; x += 1.5) for (let z = -9; z <= 9; z += 1.5) { const from = ruin.localToWorld(new THREE.Vector3(x, 30, z));
       ray.set(from, new THREE.Vector3(0, -1, 0)); const h = ray.intersectObjects(meshes, false)[0]; if (h && h.face && h.face.normal.y > 0.7) hits.push(h.point.clone()); }
     hits.sort((a, b) => b.y - a.y); for (const h of hits) { if (perches.length >= 6) break; if (perches.every(p => p.at.distanceTo(h) > 4)) perches.push({ at: h, taken: false }); } });

@@ -6,18 +6,19 @@ import * as THREE from 'three';
 
 const vert = /* glsl */`
 varying vec3 vDir;
-void main() { vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }`;
+void main() { vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = (projectionMatrix * p).xyww; }`;   // as far away as anything can be, so it can be painted last, only where nothing is in front
 
 const frag = /* glsl */`
 uniform vec3 uTop, uHorizon, uSunDir, uMoonDir;
 uniform float uDay, uNight, uTime, uStreaks, uStars, uSunVis, uMoonVis, uOceanY, uHaze, uPhase, uPaint, uDusk;
 uniform vec3 uCam;
+uniform highp sampler2D uDice;
 varying vec3 vDir;
 float h1(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 vec3 h3(vec3 p) { return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  float a = h1(vec3(i, 0.0)), b = h1(vec3(i + vec2(1, 0), 0.0)), c = h1(vec3(i + vec2(0, 1), 0.0)), d = h1(vec3(i + vec2(1, 1), 0.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+  vec4 k = texelFetch(uDice, ivec2(i) & 255, 0);   // the four corners' random numbers, looked up rather than worked out
+  return mix(mix(k.x, k.y, f.x), mix(k.z, k.w, f.x), f.y); }
 float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += vn(p) * a; p *= 2.03; a *= 0.5; } return s; }
 vec2 h2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
 // the cartoon water cells (as in water.js): nearest and second-nearest moving centre
@@ -165,15 +166,24 @@ const C = (h) => new THREE.Color(h);
 const TOP = { day: C(0x1283f0), night: C(0x0a1446), dusk: C(0x5a5fc8) };
 export const HORIZON = { day: C(0xb4f1ff), night: C(0x1d3c96), dusk: C(0xffa47a) };
 
+// random numbers for the clouds' noise: each dot holds the values at its own corner and the three next to it
+function dice() {
+  const S = 256, at = (x, y) => { x &= 255; y &= 255; if (x > 127) x -= S; if (y > 127) y -= S; const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }, d = new Float32Array(S * S * 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) d.set([at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1)], (y * S + x) * 4);
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
+}
+
 export function buildSky(scene) {
   const uni = {
+    uDice: { value: dice() },
     uCam: { value: new THREE.Vector3() }, uOceanY: { value: -900 }, uHaze: { value: 0 },
     uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(0, 0.3, -1).normalize() }, uMoonDir: { value: new THREE.Vector3(0, 0.3, 1).normalize() },
     uDay: { value: 1 }, uNight: { value: 0 }, uTime: { value: 0 }, uStreaks: { value: 1 }, uStars: { value: 0 }, uSunVis: { value: 1 }, uMoonVis: { value: 0 }, uPhase: { value: 0.5 }, uPaint: { value: 1 }, uDusk: { value: 0 },
   };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 24), new THREE.ShaderMaterial({ uniforms: uni, vertexShader: vert, fragmentShader: frag, side: THREE.BackSide, depthWrite: false, fog: false }));
-  dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+  dome.renderOrder = 50;   // after everything solid (a third of all the drawing used to be sky that ended up behind the island)
+   dome.frustumCulled = false; scene.add(dome);
 
   // shooting stars: thin bright streaks with fading tails (additive, so a black tail is invisible)
   const N = 4, seg = 10, pos = new Float32Array(N * seg * 2 * 3), colr = new Float32Array(N * seg * 2 * 3);

@@ -671,12 +671,14 @@ export function buildTown() {
       const inLagoon = (x, z) => { let c = false; for (let i = 0, j = edge.length - 1; i < edge.length; j = i++) { const [xi, zi] = edge[i], [xj, zj] = edge[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
       town.userData.lagoon = { inLagoon, surf: SURF, bed: BED };
       // the seabed: sand, seaweed swaying, rocks, shells, starfish, coral, and fish swimming about
-      { const sea = new THREE.Group(); town.add(sea); const weeds = [], fish = [];
+      { const sea = new THREE.Group(); town.add(sea); const weeds = [], strands = [[], []], fish = [];
         const pick = (minR = R + 0.5) => { for (let k = 0; k < 60; k++) { const a = a0 + rand() * (a1 - a0), r = rin + rand() * (rout - rin); const x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x, z) > minR && inLagoon(x, z) && !ISLETS.some((il, ii) => { const ip = isletPos(ii); return Math.hypot(ip.x - x, ip.z - z) < 7; })) return [x, z]; } return null; };
         const kelp = flat(0x3f9a5a), kelp2 = flat(0x6cbf6a);
-        for (let i = 0; i < 90; i++) { const p = pick(); if (!p) continue; const g = new THREE.Group(); g.position.set(p[0], BED, p[1]); sea.add(g); const n = 2 + Math.floor(rand() * 3);
-          for (let k = 0; k < n; k++) { const h = 1.2 + rand() * 2.2, m = mesh(new THREE.ConeGeometry(0.16, h, 4), k % 2 ? kelp : kelp2, (rand() - 0.5) * 0.7, h / 2, (rand() - 0.5) * 0.7, g); m.userData.h = h; }
-          g.userData.ph = rand() * 6.28; weeds.push(g); }
+        for (let i = 0; i < 90; i++) { const p = pick(); if (!p) continue; const g = {}, n = 2 + Math.floor(rand() * 3);
+          for (let k = 0; k < n; k++) { const h = 1.2 + rand() * 2.2, x = (rand() - 0.5) * 0.7, z = (rand() - 0.5) * 0.7; strands[k % 2].push({ x: p[0] + x, z: p[1] + z, h, k, ph: 0, of: g }); }
+          g.ph = rand() * 6.28; }
+        // (a few hundred strands of seaweed, drawn in two goes)
+        strands.forEach((list, i) => { if (!list.length) return; const m = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 1, 4), i ? kelp : kelp2, list.length); m.frustumCulled = false; m.userData.list = list; sea.add(m); weeds.push(m); }); const swayE = new THREE.Euler(), swayQ = new THREE.Quaternion(), swayP = new THREE.Vector3(), swayS = new THREE.Vector3(), swayM = new THREE.Matrix4();
         for (let i = 0; i < 45; i++) { const p = pick(); if (!p) continue; const s2 = 0.3 + rand() * 0.9; const m = mesh(new THREE.DodecahedronGeometry(s2, 0), flat(rand() < 0.5 ? P.rock : P.rockDark), p[0], BED + s2 * 0.4, p[1], sea); m.rotation.set(rand() * 3, rand() * 3, 0); m.scale.y = 0.6; }
         for (let i = 0; i < 40; i++) { const p = pick(); if (!p) continue; const c = [0xff9aa8, 0xffb45a, 0xfffaf0, 0xe8452c, 0xb27ad6][i % 5];
           if (i % 3 === 0) { const st = new THREE.Shape(); for (let k = 0; k < 10; k++) { const aa = k / 10 * 6.283, rr = k % 2 ? 0.12 : 0.32; st[k ? 'lineTo' : 'moveTo'](Math.cos(aa) * rr, Math.sin(aa) * rr); } const m = new THREE.Mesh(new THREE.ShapeGeometry(st), flat(c)); m.rotation.x = -Math.PI / 2; m.position.set(p[0], BED + 0.03, p[1]); sea.add(m); }
@@ -688,8 +690,10 @@ export function buildTown() {
           const tail = mesh(new THREE.ConeGeometry(0.22, 0.32, 4), flat(c), 0, 0, -0.45, g); tail.rotation.x = -Math.PI / 2; tail.scale.x = 0.3; g.userData.tail = tail;
           for (const sd of [-1, 1]) mesh(new THREE.SphereGeometry(0.04, 4, 3), flat(0x141833), sd * 0.13, 0.06, 0.25, g);
           g.scale.setScalar(sz); sea.add(g); fish.push({ g, cx: p[0], cz: p[1], r: 1.5 + rand() * 3.5, y: BED + 0.7 + rand() * (DEEP - 1.4), w: (0.3 + rand() * 0.5) * (rand() < 0.5 ? 1 : -1), a: rand() * 6.28 }); }
+        const mid = Math.atan2(Math.sin(a0) + Math.sin(a1), Math.cos(a0) + Math.cos(a1)); town.userData.seaLife = { group: sea, at: new THREE.Vector3(Math.cos(mid) * (rin + rout) / 2, 0, Math.sin(mid) * (rin + rout) / 2) };   // main.js hides it when you're a long way off
         town.userData.tickSea = t => {
-          for (const g of weeds) g.children.forEach((m, k) => { m.rotation.z = Math.sin(t * 0.9 + g.userData.ph + k) * 0.18; m.rotation.x = Math.cos(t * 0.7 + g.userData.ph + k * 2) * 0.12; });
+          if (!sea.visible) return;
+          for (const m of weeds) { m.userData.list.forEach((s, i) => { swayE.set(Math.cos(t * 0.7 + s.of.ph + s.k * 2) * 0.12, 0, Math.sin(t * 0.9 + s.of.ph + s.k) * 0.18); m.setMatrixAt(i, swayM.compose(swayP.set(s.x, BED + s.h / 2, s.z), swayQ.setFromEuler(swayE), swayS.set(1, s.h, 1))); }); m.instanceMatrix.needsUpdate = true; }
           for (const f of fish) { const a = f.a + t * f.w; let x = f.cx + Math.cos(a) * f.r, z = f.cz + Math.sin(a) * f.r; if (!inLagoon(x, z)) { f.cx += (0 - f.cx) * 0.002; f.cz += (0 - f.cz) * 0.002; }
             f.g.position.set(x, f.y + Math.sin(t * 0.8 + f.a) * 0.3, z); f.g.rotation.y = -a + (f.w > 0 ? Math.PI : 0); f.g.userData.tail.rotation.y = Math.sin(t * 9 + f.a) * 0.5; } }; }
       // the ground it sits in: a lip of sand, then earth and rock stepping in underneath, like the island itself

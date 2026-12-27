@@ -4,6 +4,7 @@
 // You can't walk through walls, trees or Nena, up anything too steep, into the lagoon, or off the edge.
 import * as THREE from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
+import { seeAll } from './batch.js';
 import { buildRobot } from './nena.js';
 
 const EYE = 1.9;           // eye to eye with her: her eyes are 1.9 m up when she's standing
@@ -16,7 +17,7 @@ const RADIUS = 0.4;       // how close you can get to things
 
 export function createWalk({ camera, controls, scene, renderer, keys, town, sound, nena, onChange }) {
   let riding = false, robot = null, tilt = 0, ready = false, vy = 0, air = false, climbing = null, soft = [], softTick = 0, hint = '', near0 = 0.1, on = false, yaw = 0, pitch = 0, bob = 0, stepAt = 0, foot = 0, solid = [], lockLook = false;
-  const pos = new THREE.Vector3(), ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), stick = { x: 0, y: 0, id: null, look: null };
+  const pos = new THREE.Vector3(), ray = seeAll(new THREE.Raycaster()), DOWN = new THREE.Vector3(0, -1, 0), stick = { x: 0, y: 0, id: null, look: null };
   const canvas = renderer.domElement;
 
   // ---- what you can stand on and bump into: her island's solid things (not water, glass, glows or grass) ----

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBatcher, seeAll } from './batch.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -13,7 +14,7 @@ import { createInteriors } from './interior.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { WANTS } from '../../shared/care.js';
 import { PLACES, NEEDS, ISLETS, WORLD, CABIN_FACE, SKY_ISLANDS, TRIP_ISLES, LONE_ISLES, BALLOON, FORAGE, CAMPERS, TOWN_ISLANDS, NEIGHBOURS, isletPos, isleSpot, islePos, townPos, site, RIVER, RUIN_ISLE, BLOOM_ISLE } from '../../shared/world.js';
-import { kitModel as kitM, whenKit as whenK, flutter, snowCover } from './kit.js';
+import { kitModel as kitM, whenKit as whenK, whenFar, flutter, snowCover } from './kit.js';
 import { showGuide, guideSeen } from './guide.js';
 import { report, setGpu } from './report.js';
 import { inject } from '@vercel/analytics';
@@ -50,7 +51,11 @@ const saveSettings = () => { try { localStorage.setItem('nena-settings', JSON.st
 
 // ---- scene ---------------------------------------------------------------
 const canvas = $('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+// Ten soft lamps are worked out for every pixel, lit or not. Off, or too far away to reach: skip the sums.
+{ const C = THREE.ShaderChunk, was = C.lights_fragment_begin, i = was.indexOf('pointLight = pointLights[ i ];'), j = was.indexOf('RE_Direct( directLight', i), e = was.indexOf(';', j) + 1;
+  if (i > 0 && j > i) C.lights_fragment_begin = `${was.slice(0, j)}if ( directLight.visible ) { ${was.slice(j, e)} }${was.slice(e)}`; }
+// (no smoothing on the canvas itself: it only ever receives the finished picture)
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 // Render resolution: a fixed share of the screen's pixels, or Auto, which lowers it when frames run slow
 // (long frames make taps and clicks feel laggy) and raises it again when there's room.
 const res = { auto: 1, acc: 0, n: 0, good: 0 };
@@ -189,6 +194,8 @@ const crt = crtPass(), pixel = pixelPass(), anime = animePass(); composer.addPas
 // picture style: 'anime' (painted TV anime), 'dots' (printed), 'crt' (old television), 'pixel' (chunky retro) or 'none'
 function setLook(v) { settings.look = v; anime.enabled = v === 'anime'; dots.enabled = v === 'dots'; crt.enabled = v === 'crt'; pixel.enabled = v === 'pixel'; sizeLooks(); }
 function sizeLooks() { const pr = renderer.getPixelRatio(), w = innerWidth * pr, h = innerHeight * pr; crt.uniforms.res.value = [w, h]; crt.uniforms.pr.value = pr; anime.uniforms.res.value = [w, h]; anime.uniforms.pr.value = pr; pixel.uniforms.res.value = [w, h]; pixel.uniforms.size.value = Math.round(5 * pr); }
+const batcher = createBatcher(scene, { skip: o => o === nena.root || /^Interior_/.test(o.name) });   // see batch.js
+if (!new URLSearchParams(location.search).has('nobatch')) { whenK(() => setTimeout(batcher.more, 1500)); whenFar(() => setTimeout(batcher.more, 1500)); }
 const lights = createLights(scene, settings.quality === 'low' ? 4 : 8);   // see lights.js
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { resize(); sizeLooks(); }); resize();
@@ -236,7 +243,7 @@ function setSky(hour, weather, dt, show) {
   cloudMat.color.copy(CLOUD.night).lerp(CLOUD.day, d).lerp(CLOUD.dusk, 4 * d * (1 - d) * 0.6); if (wx.mist > 0.01) cloudMat.color.lerp(sky, wx.mist * 0.5); cloudMat.emissive.copy(cloudMat.color);
   clouds.rotation.y += dt * 0.004;
   farCloudMat.color.copy(cloudMat.color).lerp(sky, 0.3 + wx.mist * 0.4); farCloudMat.emissive.copy(farCloudMat.color);
-  bloom.strength = settings.quality === 'low' ? 0 : n * 0.45; bloom.enabled = settings.quality !== 'low';
+  bloom.strength = settings.quality === 'low' ? 0 : n * 0.45; bloom.enabled = settings.quality !== 'low' && bloom.strength > 0.002;   // nothing glows by day, so don't work it out
   setWeatherFx(dt, d, n, performance.now() / 1000);
 
   // shooting stars
@@ -729,7 +736,7 @@ var wasHome = false;   // was she in a room with you last frame (see homeSpot)
 // ---- keeping her in view: if a lamp, tree or building stands between the camera and Nena, the camera glides round
 // her to the nearest clear angle. It leaves you alone for a few seconds after you move the camera yourself.
 let camTouched = 0, occluders = [], occAt = -1e9, occCheck = 0, occTurn = 0;
-const occRay = new THREE.Raycaster(), occFrom = new THREE.Vector3(), occTo = new THREE.Vector3();
+const occRay = seeAll(new THREE.Raycaster()), occFrom = new THREE.Vector3(), occTo = new THREE.Vector3();
 controls.addEventListener('start', () => { camTouched = performance.now(); occTurn = 0; });
 canvas.addEventListener('wheel', () => { camTouched = performance.now(); occTurn = 0; }, { passive: true });
 function gatherOccluders() {   // solid things worth looking round: not the ground, sea, sky, clouds, grass or Nena herself
@@ -921,7 +928,7 @@ const tourCam = {
 const tour = () => { document.body.classList.add('touring'); showGuide(() => document.body.classList.remove('touring'), tourCam); };
 
 // ---- the noticeboard is clickable ---------------------------------------------------------
-const pickRay = new THREE.Raycaster(), ptr = new THREE.Vector2();
+const pickRay = seeAll(new THREE.Raycaster()), ptr = new THREE.Vector2();
 const clickableAt = e => { ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); pickRay.setFromCamera(ptr, camera); const hit = pickRay.intersectObject(town.board, true)[0]; return hit?.object.userData.clickable || null; };
 let downAt = null;
 canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
@@ -984,7 +991,7 @@ canvas.addEventListener('pointerup', e => { if (walk?.on || !downAt || Math.hypo
   if (card) card.hidden = true; }, true);
 
 // ---- visitors: your gull ----------------------------------------------------------------
-const ray = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const ray = seeAll(new THREE.Raycaster()), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 canvas.addEventListener('dblclick', e => {
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
   const hit = new THREE.Vector3(); if (ray.ray.intersectPlane(groundPlane, hit)) sendMind({ type: 'move', x: hit.x, z: hit.z });
@@ -1282,7 +1289,10 @@ function frame() {
     if (under) { const lum = scene.background?.isColor ? Math.min(1, 0.35 + scene.background.r + scene.background.g) : 1; scene.fog.color.set(0x1f8fa8).multiplyScalar(Math.min(1, lum)); scene.fog.near = 1; scene.fog.far = 34; } }
   if (chartOpen()) { const d = camera.getWorldDirection(new THREE.Vector3()); updateChart({ cam: freeCam ? { x: camera.position.x, z: camera.position.z, yaw: Math.atan2(d.x, d.z) } : null }); }
   if (interiors?.inside) { hemi.groundColor.set(interiors.bounce); hemi.intensity *= interiors.dim; sun.intensity *= interiors.dim; }
+  lights.settle(dt, !!interiors?.inside, () => renderer.compile(scene, camera));
   lights.update(dt, walk?.on ? camera.position : controls.target);
+  { const L = town.town.userData.seaLife; if (L) L.group.visible = !interiors?.inside && camera.position.distanceTo(L.at) < 130; }
+  batcher.update(dt, elapsed);
   if (uiTap) uiTap = false; else if (!careUI?.playing || ++playSkip % 4 === 0) composer.render();   // (and while you play Fish catch, the island behind draws one frame in four, so the game runs smoothly)
     // right after a tap on a button, skip one 3D frame so the button answers at once
 
@@ -1292,7 +1302,7 @@ function frame() {
 }
 frame();
 balloon.userData.noWalk = true;
-window.__world = { THREE, get care() { return careUI; }, qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, now: () => now, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
+window.__world = { batcher, THREE, get care() { return careUI; }, qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, now: () => now, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
 
 // Phone tab row scrolls sideways: fade the right edge until you reach the end, so it's clear there's more
 { const nav = document.getElementById('nav');

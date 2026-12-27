@@ -22,8 +22,20 @@ export function createLights(scene, count) {
     r: for (const l of best) { if (real.some(r => r.userData.of === l)) continue;
       for (const r of real) if (!r.userData.keep && r.userData.k < 0.02) { r.userData.of = l; r.userData.keep = true; if (jump) r.userData.k = 1; continue r; } }
   }
+  // by day there's nothing to light, so the lamps leave the sums altogether. The surfaces for lamplight are prepared in the background first, so dusk doesn't stutter
+  let burning = true, idle = 0, getting = false;
+  const set = v => { for (const r of real) r.visible = v; };
+  function switchTo(v, now, prepare) {
+    if (now) { burning = v; set(v); return; }
+    getting = true; set(v); prepare(); set(!v); setTimeout(() => { getting = false; burning = v; set(v); }, 1500);
+  }
   return {
     fill,
+    // indoors: you've just walked in, so there's no time to prepare (and it's behind the fade to black)
+    settle(dt, indoors, prepare) {
+      if (getting) return; const need = indoors || wanted.some(l => l.intensity > 0.002 && shown(l));
+      if (need) { idle = 0; if (!burning) switchTo(true, indoors, prepare); } else if (burning && (idle += dt) > 6) switchTo(false, false, prepare);
+    },
     update(dt, focus) {
       const jump = focus.distanceTo(last) > 60; last.copy(focus);
       if (jump || (clock -= dt) <= 0) { clock = 0.3; choose(focus, jump); }
