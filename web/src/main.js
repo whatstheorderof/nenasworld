@@ -432,7 +432,18 @@ function careFx(kind) {   // little symbols floating up from where she is on the
   if (!FX[kind] || settings.calm) return; const v = nena.root.position.clone(); v.y += 1.8; v.project(camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return;
   for (let i = 0; i < 6; i++) { const e = document.createElement('i'); e.className = 'care-fx'; e.setAttribute('aria-hidden', 'true'); e.textContent = pickOf(FX[kind]); e.style.left = `${(v.x * 0.5 + 0.5) * innerWidth + (Math.random() - 0.5) * 90}px`; e.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight + (Math.random() - 0.5) * 40}px`; e.style.animationDelay = `${i * 0.12}s`; document.body.append(e); setTimeout(() => e.remove(), 2200); }
 }
+const WANT_ICON = { snack: '🐟', play: '🎲', cuddle: '💛', wash: '🫧', tuck: '🌙', medicine: '🥄' }, wantBub = document.createElement('button');   // what she'd like, over her head: tap it to give it to her
+wantBub.id = 'want-bub'; wantBub.type = 'button'; wantBub.hidden = true; wantBub.tabIndex = -1; wantBub.setAttribute('aria-hidden', 'true');   // (the heart button says the same to screen readers)
+wantBub.innerHTML = '<span></span>'; wantBub.onclick = () => careUI?.open(wantBub.dataset.kind); $('world-view').append(wantBub);
+function placeWant(pos) {
+  const w = now?.care?.want; if (!w || !WANT_ICON[w.kind] || now.care.status === 'away' || walk?.on || careUI?.isOpen || chartOpen()) { wantBub.hidden = true; return; }
+  scr.set(pos.x, pos.y + 1.9, pos.z).project(camera); const x = (scr.x * 0.5 + 0.5) * innerWidth, y = (-scr.y * 0.5 + 0.5) * innerHeight;
+  if (scr.z > 1 || x < 10 || x > innerWidth - 60 || y < 40 || y > innerHeight - 90) { wantBub.hidden = true; return; }
+  if (wantBub.dataset.kind !== w.kind) { wantBub.dataset.kind = w.kind; wantBub.firstChild.textContent = WANT_ICON[w.kind]; }
+  const near = Math.max(0, 1 - camera.position.distanceTo(pos) / 60) * 34; wantBub.hidden = false; wantBub.style.transform = `translate(${Math.round(x + 10 + near)}px, ${Math.round(y - 18)}px)`;
+}
 function careNews(n) {
+  if (qs.has('want') && n.care) n.care = { ...n.care, want: { id: 1, kind: qs.get('want'), say: 'please?' } };   // preview
   const c = n.care; careUI?.update(c, n.needs, n.day, n.night); if (!c) return;
   nena.setGrime(c.tidy < 0.18 ? 2 : c.tidy < 0.42 ? 1 : 0);
   const w = WANTS[c.want?.kind] ? c.want : null; document.title = w && c.status !== 'away' ? `${w.kind === 'tuck' ? 'Nena needs tucking in' : `Nena would like ${WANTS[w.kind].label}`} · Nena's World` : TITLE;
@@ -916,7 +927,7 @@ let downAt = null;
 canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => { if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6 && clickableAt(e) === 'board') show('board'); downAt = null; });
 let hoverT = 0;
-canvas.addEventListener('pointermove', e => { if (walk?.on || performance.now() - hoverT < 80) return; hoverT = performance.now(); canvas.style.cursor = clickableAt(e) || isleAt(e) ? 'pointer' : ''; });
+canvas.addEventListener('pointermove', e => { if (walk?.on || performance.now() - hoverT < 80) return; hoverT = performance.now(); canvas.style.cursor = clickableAt(e) || buildingAt(e) || isleAt(e) ? 'pointer' : ''; });
 
 // ---- the other islands: tap one to see what it is ----------------------------------------
 const ISLES_INFO = [
@@ -941,11 +952,30 @@ function showIsle(I, e) {
   card.querySelector('.x').onclick = () => { card.hidden = true; };
   card.querySelector('.map').onclick = () => { card.hidden = true; openChart(chartInfo({ focus: { x: I.x, z: I.z } })); };
 }
+// the buildings you can go into: tap one from outside
+const INSIDE = { home: ["Nena's house", 'Her bed, her kitchen, her desk, and whatever she has collected lately.'], museum: ['The museum', 'Everything she has found and given, with a plaque for each.'],
+  cookie: ['The Cookie Shop', 'A badger bakes here. It smells of butter.'], cinema: ['The cinema', 'Five little films, one after another, all day.'] };
+const buildingBoxes = {}, boxHit = new THREE.Vector3();
+function buildingAt(e) {
+  const doors = town.town.userData.doors || {}; ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); pickRay.setFromCamera(ptr, camera); let best = null;
+  for (const key in INSIDE) { const D = doors[key]; if (!D) continue;
+    const b = buildingBoxes[key] ||= (() => { D.group.updateWorldMatrix(true, false); const c = D.group.localToWorld(new THREE.Vector3(0, 2, 0)), s = D.at.z * D.group.getWorldScale(new THREE.Vector3()).z; return new THREE.Box3(new THREE.Vector3(c.x - s, 0, c.z - s), new THREE.Vector3(c.x + s, c.y * 2.1, c.z + s)); })();
+    if (pickRay.ray.intersectBox(b, boxHit)) { const d = boxHit.distanceTo(pickRay.ray.origin); if (d < 90 && (!best || d < best.d)) best = { key, d }; } }
+  return best?.key || null; }
+function showBuilding(key, e) {
+  let card = $('isle-card'); if (!card) { card = document.createElement('div'); card.id = 'isle-card'; document.body.append(card); }
+  const here = now?.activity?.phase === 'doing' && now.activity.anim === 'inside' && now.activity.place === key;
+  card.innerHTML = `<button class="x" aria-label="Close">×</button><h3>${INSIDE[key][0]}</h3><p>${INSIDE[key][1]}</p>${here ? '<p class="dim">Nena is in there now.</p>' : ''}<button class="map">Go inside</button>`;
+  card.style.left = Math.min(innerWidth - 300, Math.max(12, e.clientX - 140)) + 'px'; card.style.top = Math.min(innerHeight - 220, Math.max(70, e.clientY - 40)) + 'px'; card.hidden = false;
+  card.querySelector('.x').onclick = () => { card.hidden = true; };
+  card.querySelector('.map').onclick = () => { card.hidden = true; careUI?.close(); phone.close(false); walk.start(); interiors.enter(key); };
+}
 const homeBall = new THREE.Sphere(new THREE.Vector3(0, -6, 0), WORLD.radius + 4), homeHit = new THREE.Vector3();
 canvas.addEventListener('pointerup', e => { if (walk?.on || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; if (clickableAt(e)) return;
   const I = isleAt(e), card = $('isle-card');
   // a tap on Nena herself is a cuddle
-  { const at = nena.root.position.clone(); at.y += 1.1; pickRay.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera); if (pickRay.ray.distanceToPoint(at) < 1.1 && now?.care) { doCare('pet'); return; } }
+  { const at = nena.root.position.clone(); at.y += 1.1; pickRay.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera); if (pickRay.ray.distanceToPoint(at) < 1.1 && now?.care) { const w = now.care.want; if (w && w.kind !== 'cuddle' && now.care.status !== 'away') careUI?.open(w.kind); else doCare('pet'); return; } }   // (or, if she has asked for something, that)
+  const B = buildingAt(e); if (B) { showBuilding(B, e); return; }
   // her island in front wins (a quick test against a ball round it: testing every part of the town took long enough to make the page stutter)
   if (I) { const near = pickRay.ray.intersectSphere(homeBall, homeHit); if (!near || pickRay.ray.origin.distanceTo(homeHit) > I.t - I.r) { showIsle(I, e); return; } }
   if (card) card.hidden = true; }, true);
@@ -1250,15 +1280,16 @@ function frame() {
   if (chartOpen()) { const d = camera.getWorldDirection(new THREE.Vector3()); updateChart({ cam: freeCam ? { x: camera.position.x, z: camera.position.z, yaw: Math.atan2(d.x, d.z) } : null }); }
   if (interiors?.inside) { hemi.intensity *= interiors.dim; sun.intensity *= interiors.dim; }
   lights.update(dt, walk?.on ? camera.position : controls.target);
-  if (uiTap) uiTap = false; else composer.render();   // right after a tap on a button, skip one 3D frame so the button answers at once
+  if (uiTap) uiTap = false; else if (!careUI?.playing || ++playSkip % 4 === 0) composer.render();   // (and while you play Fish catch, the island behind draws one frame in four, so the game runs smoothly)
+    // right after a tap on a button, skip one 3D frame so the button answers at once
 
   bubble.hidden = true;
-  placeBubbles(settings.bubbles ? talkers(pos) : []);
+  placeBubbles(settings.bubbles ? talkers(pos) : []); placeWant(pos);
   requestAnimationFrame(frame);
 }
 frame();
 balloon.userData.noWalk = true;
-window.__world = { qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, now: () => now, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
+window.__world = { get care() { return careUI; }, qs, wild, front, wx, balloon, bugs, get walk() { return walk; }, get interiors() { return interiors; }, guide: tour, renderer, dyn, scene, camera, controls, nena, sound, site, town, now: () => now, npcs: () => now?.npcs || [], camper: () => now?.camper, pos: () => now?.pos };   // handy in the console
 
 // Phone tab row scrolls sideways: fade the right edge until you reach the end, so it's clear there's more
 { const nav = document.getElementById('nav');
@@ -1308,5 +1339,5 @@ var interiors = createInteriors({ scene, walk, town, sound, lights, collection: 
 var camUI = initCamera({ toggleWalk: () => walk.toggle(), isWalking: () => walk.on, toggleFreeCam: () => $('cam').click(), isFreeCam: () => freeCam,
   setView, getView: () => view, LOOKS, getLook: () => settings.look, setLook: v => { settings.look = v; saveSettings(); applySettings('look'); }, shareView,
   onOpen: () => { phone.close(false); careUI?.close(); } });
-var careUI = initCare({ send: doCare, sound: k => sound[k]?.(), onOpen: () => { phone.close(false); camUI?.close(); } });
+var playSkip = 0, careUI = initCare({ send: doCare, calm: () => settings.calm, sound: k => sound[k]?.(), onOpen: () => { phone.close(false); camUI?.close(); } });
 new MutationObserver(() => checkLetters()).observe($('chat-dot'), { attributes: true, attributeFilter: ['hidden'] });

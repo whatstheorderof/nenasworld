@@ -548,6 +548,11 @@ body.touring #camhelp, body.touring #back-nena { display: none !important; }   /
 .care-do button.wanted { background: #ffe48a; animation: care-want 1.1s ease-in-out infinite; } @keyframes care-want { 50% { background: #fff6cf; box-shadow: 0 3px 0 var(--line), 0 0 0 5px rgba(255, 196, 60, .55); } }
 .care-tray button:disabled { background: #f1e6ea; color: #5b6078; box-shadow: none; }
 .cg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; } .cg button { min-height: 64px; font-size: 15px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cg.slide { grid-template-columns: 1fr; } .cg-pad { position: relative; height: 72px; display: grid; place-items: center; background: #fff; border: 3px solid var(--line); border-radius: 20px; font-size: 14px; font-weight: 800; color: #4d5470; cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; }
+.cg-pad span { width: 100%; display: flex; justify-content: space-between; padding: 0 18px; }
+.cg-pad i { position: absolute; top: 6px; bottom: 6px; left: var(--at, 50%); width: 34px; margin-left: -17px; border: 3px solid var(--line); border-radius: 13px; background: #ffc62bcc; pointer-events: none; } .cg-pad:focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
+.cg.slide.done, .cg.done { grid-template-columns: 1fr 1fr; } .cg.done p { grid-column: 1 / 3; margin: 0; font-size: 14px; font-weight: 800; text-align: center; } #carepop:has(.cg-pad) .care-lcd { touch-action: none; cursor: ew-resize; }
+.care-tray small { font-size: 11px; font-weight: 800; color: #4d5470; }
 .care-quit { display: block; margin: 0 auto; background: none; border: 0; font: inherit; font-weight: 800; font-size: 13px; text-decoration: underline; color: #4d5470; padding: 8px; }
 .care-fx { position: fixed; z-index: 4; font-size: 24px; font-style: normal; pointer-events: none; opacity: 0; animation: care-up 1.7s ease-out both; } @keyframes care-up { 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-90px) scale(1.15); } }
 body.calm .care-do button.wanted { animation: none; }
@@ -566,3 +571,8 @@ body.charting #care-btn, body.charting #carepop { visibility: hidden; }
   .care-lcd { width: 100%; margin: 0; } .care-top { grid-area: 1 / 1 / 2 / 3; } .care-who { grid-area: 2 / 1; } .care-lcd { grid-area: 3 / 1; } .care-line { grid-area: 4 / 1; font-size: 13px; }
   .care-mets { grid-area: 2 / 2; } .care-do, .care-tray { grid-area: 3 / 2 / 5 / 3; align-content: start; } .cg { grid-area: 3 / 2; align-content: center; } .cg button { min-height: 90px; } .care-quit { grid-area: 4 / 2; }
 }
+
+/* what she'd like, over her head */
+#want-bub { position: fixed; left: 0; top: 0; z-index: 1; width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; }
+#want-bub span { display: grid; place-items: center; width: 42px; height: 42px; font-size: 21px; background: #ffe48a; border: 3px solid var(--line); border-radius: 50% 50% 50% 10px; box-shadow: 0 3px 0 var(--line); animation: want-bob 1.6s ease-in-out infinite; }
+@keyframes want-bob { 50% { transform: translateY(-5px); } } body.calm #want-bub span { animation: none; } @media (prefers-reduced-motion: reduce) { #want-bub span { animation: none; } }

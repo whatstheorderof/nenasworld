@@ -9,6 +9,7 @@ const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatSh
 const C = { coat: 0x232a4d, belly: 0xfdfaf2, beak: 0xffa62b, feet: 0xff8a1f, scarf: 0x2fc6b3, eye: 0xffffff, pupil: 0x141833, cheek: 0xff9aa8 };
 
 // Her little round robot. She stands on it for longer trips.
+const BROW_AXIS = new THREE.Vector3(0, 0, 1);
 export function buildRobot(glow = 0x9cf6ff) {
   const g = new THREE.Group();
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.82, 0.2, 14), mat(0x3b4252)); disc.position.y = 0.14; g.add(disc);
@@ -294,7 +295,12 @@ export function buildNena() {
       face.shines.forEach(({ o, s }) => { o.visible = open > 0.35; o.scale.copy(s).multiplyScalar(Math.max(0.01, open)); });   // relative to its own scale (compressed models carry one)
       face.pivots.forEach(({ o, p, s }) => {  o.position.set(p.x + feel.lookX * 0.014, p.y + feel.lookY * 0.012, p.z); });
       face.eyeRest.forEach(({ o, p, s }) => { const m = 1 + feel.wide * 0.2; o.scale.set(s.x * m, s.y * m, s.z); o.position.set(p.x, p.y, p.z + feel.wide * 0.03); });
-      face.brows.forEach(({ o, p, r }, i) => { const sx = i ? -1 : 1; o.position.set(p.x, p.y + feel.browUp * 0.03 - happy * 0.006, p.z); o.rotation.set(r.x, r.y, r.z - sx * feel.browTilt * 0.45); });
+      const ease = 0.95 * Math.max(0, 1 + Math.min(0, feel.browTilt) * 1.3);   // seen from above, level eyebrows slope into a scowl: at rest they arch the other way, unless she is cross
+      // (each turns about its own middle: the model's pivots sit elsewhere, which used to fling the eyebrows off her face)
+      face.brows.forEach((B, i) => { const sx = i ? -1 : 1, { o, p } = B;
+        if (!B.mid) { o.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(o.parent.matrixWorld).invert(), box = new THREE.Box3(), v = new THREE.Vector3(); o.traverse(m => { if (!m.isMesh) return; const at = m.geometry.attributes.position; for (let k = 0; k < at.count; k++) box.expandByPoint(v.fromBufferAttribute(at, k).applyMatrix4(m.matrixWorld).applyMatrix4(inv)); }); B.mid = box.getCenter(new THREE.Vector3()); B.q0 = o.quaternion.clone(); B.q = new THREE.Quaternion(); }
+        B.q.setFromAxisAngle(BROW_AXIS, -sx * (feel.browTilt * 0.45 + ease * 0.45)); o.quaternion.copy(B.q).multiply(B.q0);
+        o.position.copy(p).sub(B.mid).applyQuaternion(B.q).add(B.mid); o.position.y += feel.browUp * 0.03 - happy * 0.006 + ease * 0.012; });
       const talking = feel.talk ? Math.max(0, Math.sin(t * 15)) * 0.55 + 0.1 : 0;
       face.hinge.o.rotation.set(face.hinge.r.x + Math.min(1, feel.beak + talking) * 0.6, face.hinge.r.y, face.hinge.r.z);
       face.cheeks.forEach(({ o, s }) => o.scale.copy(s).multiplyScalar(0.85 + feel.blush * 0.55));
